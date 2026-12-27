@@ -1,0 +1,11 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "pass_costs",
+  "title": "Pass Costs Fixture",
+  "files": ["main.js"],
+  "needs": {},
+  "budget_ms": { "preview": 32 },
+  "moments": [
+    { "id": "crest", "label": "Crest", "about": "Reference phase moment", "default_beat": 6 }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "cuts_and_kicks",
+  "title": "Motion Blur Fixture",
+  "files": ["main.js", "film.js"],
+  "needs": { "hits": ["kick"] },
+  "budget_ms": { "preview": 16 },
+  "moments": [
+    { "id": "cut", "label": "Cut", "about": "The stripes change direction in one step", "default_beat": 2 }
+  ],
+  "controls": []
+}

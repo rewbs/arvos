@@ -1,0 +1,158 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- An instrument runs in a worker of this page and nowhere else. The page is sandboxed and the worker has no page at all:
+     graphics card yes; network, storage, frames, peer connections and the editor no. The host inlines this page and sends
+     every file the instrument may use. This page itself only carries messages, and runs none of the instrument's code.
+     'wasm-unsafe-eval' lets an instrument bring WebAssembly. It reaches only what the instrument's own JavaScript hands it, and
+     eval stays shut. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src data:; style-src 'unsafe-inline'">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block;object-fit:contain}</style>
+<canvas id="stage"></canvas>
+<script type="text/plain" id="worker">
+const FORMAT = "rgba8unorm";
+const send = (message, transfer = []) => postMessage(message, transfer);
+let canvas, device, noDevice, gone, context, files, createScore, raw, bin, instrument, capture, profiler;
+let lastDone = 0;
+/** What one picture cost, without the time it spent waiting behind the one before it. */
+const cost = (started) => { const now = performance.now(), ms = now - Math.max(started, lastDone); lastDone = now; return ms; };
+
+let told = false, failing = false;
+/** Tell the host once. Work that breaks as the graphics card drops out is the card's fault, so give that news time to arrive. */
+async function fail(stage, error, id) {
+  failing = true;
+  if (stage !== "device_lost" && device) await Promise.race([device.lost, new Promise((done) => setTimeout(done, 300))]);
+  if (told) return;
+  told = true;
+  const why = gone ? gone.message || gone.reason : error?.message ?? error;
+  send({ type: "error", stage: gone ? "device_lost" : noDevice ? "no_device" : stage, id, message: String(why).slice(0, 2000) });
+}
+addEventListener("error", (e) => fail("script", e.message));
+addEventListener("unhandledrejection", (e) => fail("script", e.reason));
+
+/** Sibling modules import each other by relative name. Blob modules cannot, so swap in the blob addresses. */
+/** Each file has one address, so that all who import it share one module, as everywhere else in JavaScript. */
+const moduleUrls = new Map();
+function moduleUrl(name, trail = []) {
+  if (trail.includes(name)) throw new Error(`circular import: ${[...trail, name].join(" -> ")}`);
+  if (moduleUrls.has(name)) return moduleUrls.get(name);
+  if (typeof files[name] !== "string") throw new Error(`${trail.at(-1) ?? "host"} imports ${name}, which is not in files`);
+  const source = files[name].replace(/(\bfrom\s*|\bimport\s*)(["'])\.\/([\w.]+)\2/g,
+    (_, lead, quote, target) => `${lead}${quote}${moduleUrl(target, [...trail, name])}${quote}`);
+  moduleUrls.set(name, URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
+  return moduleUrls.get(name);
+}
+
+async function openDevice() {
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) { noDevice = true; throw new Error("the browser offers no graphics card"); }
+  const wanted = ["float32-filterable", "timestamp-query"].filter((f) => adapter.features.has(f));
+  const { maxTextureDimension2D, maxStorageBufferBindingSize, maxBufferSize } = adapter.limits;
+  device = await adapter.requestDevice({
+    requiredFeatures: wanted, requiredLimits: { maxTextureDimension2D, maxStorageBufferBindingSize, maxBufferSize },
+  }).catch((error) => { gone = { message: error.message }; throw error; });   // there is a card, but it does not answer
+  device.lost.then((info) => { gone = info; fail("device_lost"); });
+  device.onuncapturederror = (e) => fail("graphics", e.error);
+  // A drawing without a browser has no canvas to show a picture on, and only captures.
+  context = canvas?.getContext("webgpu");
+  context?.configure({ device, format: FORMAT, alphaMode: "opaque" });
+  return { vendor: adapter.info.vendor, architecture: adapter.info.architecture, software: !!adapter.info.isFallbackAdapter };
+}
+
+/** Lactoseq's own letters, also under the names of the fonts they stand in for: what is installed differs between computers. */
+async function useFonts(faces) {
+  const loaded = await Promise.all(faces.map(({ family, bytes, weight, style, range }) =>
+    new FontFace(family, bytes, { weight, style, ...(range && { unicodeRange: range }) }).load()));
+  for (const face of loaded) self.fonts.add(face);
+}
+
+/** A picture that is finished later would be handed over before it is there. */
+function drawNow(frame, target) {
+  if (typeof instrument.draw(frame, target)?.then === "function") throw new Error("draw must finish before it returns: load everything in create or update");
+}
+
+const handlers = {
+  async load(m) {
+    const started = performance.now();
+    ({ canvas, files, raw, bin } = m);
+    ({ createScore } = await import(moduleUrl("score.js")));
+    const gpu = await openDevice();
+    if (m.fonts) await useFonts(m.fonts);
+    // Only the instrument check sends one, to time the passes. It wraps the device, so it comes before the instrument.
+    if (m.profiler) profiler = (await import(URL.createObjectURL(new Blob([m.profiler], { type: "text/javascript" })))).profilePasses(device);
+    const module = await import(moduleUrl("main.js"));
+    instrument = await module.create({
+      device, format: FORMAT, score: createScore(raw, bin, m.project), controls: m.project.controls,
+      file: (name) => { if (files[name] === undefined) throw new Error(`no file ${name}`); return files[name]; },
+    });
+    await device.queue.onSubmittedWorkDone();
+    send({ type: "loaded", gpu, frameControls: typeof instrument.setFrameControls === "function", ms: performance.now() - started });
+  },
+  async update(m) {
+    const started = performance.now();
+    await instrument.update({ score: createScore(raw, bin, m.project), controls: m.project.controls });
+    send({ type: "updated", id: m.id, ms: performance.now() - started });
+  },
+  async draw(m) {
+    const { width, height } = m;
+    const started = performance.now();
+    if (m.controls) {
+      if (typeof instrument.setFrameControls !== "function") throw new Error("Automation requires setFrameControls(controls)");
+      await instrument.setFrameControls(m.controls);
+    }
+    if (!m.capture) {
+      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+      const target = { view: context.getCurrentTexture().createView(), width, height }, profile = profiler?.start();
+      drawNow(m.frame, target);
+      profile?.stop();
+      await device.queue.onSubmittedWorkDone();
+      const ms = cost(started);
+      return gone || send({ type: "drawn", id: m.id, ms, ...(profile && { passes: await profile.read() }) });
+    }
+    if (capture?.width !== width || capture?.height !== height) {
+      capture?.texture.destroy();
+      const texture = device.createTexture({ size: [width, height], format: FORMAT,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+      capture = { width, height, texture, stride: Math.ceil((width * 4) / 256) * 256, free: [] };
+    }
+    const target = capture;
+    drawNow(m.frame, { view: target.texture.createView(), width, height });
+    const buffer = target.free.pop()
+      ?? device.createBuffer({ size: target.stride * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture: target.texture }, { buffer, bytesPerRow: target.stride }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    if (gone || failing) return;   // a lost card gives empty pictures, and the last picture must not come before the news that something broke
+    const ms = cost(started);
+    const mapped = new Uint8Array(buffer.getMappedRange());
+    const pixels = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y++) pixels.set(mapped.subarray(y * target.stride, y * target.stride + width * 4), y * width * 4);
+    buffer.unmap();
+    target.free.push(buffer);
+    send({ type: "drawn", id: m.id, ms, pixels: pixels.buffer }, [pixels.buffer]);
+  },
+};
+/** Loading and updates may take their time, and everything asked after them waits. Pictures may overlap while the card draws. */
+let settled = Promise.resolve();
+addEventListener("message", (e) => {
+  const { type, id } = e.data;
+  const work = settled.then(() => handlers[type](e.data)).catch((error) => fail(type, error, id));
+  if (type !== "draw" || e.data.controls) settled = work;
+});
+send({ type: "ready" });
+</script>
+<script type="module">
+// This page works only the way the host opens it: inline, and shut off from the site.
+if (location.href !== "about:srcdoc" || origin !== "null") throw new Error("this page only runs inside the instrument host");
+// By data address: a worker from a blob of this nameless page does not count as a secure place, and gets no graphics card.
+const worker = new Worker(`data:text/javascript,${encodeURIComponent(document.getElementById("worker").textContent)}`);
+// Handed over instead of copied. Two names may stand for the same bytes, which can only be handed over once.
+const buffers = (m) => [...new Set([m.bin, m.pixels, ...Object.values(m.files ?? {})])].filter((b) => b instanceof ArrayBuffer);
+worker.onmessage = ({ data }) => parent.postMessage(data, "*", buffers(data));
+worker.onerror = (e) => parent.postMessage({ type: "error", stage: "script", message: String(e.message ?? "the worker did not start").slice(0, 2000) }, "*");
+addEventListener("message", ({ source: from, data }) => {
+  if (from !== parent) return;
+  const canvas = data.type === "load" ? document.getElementById("stage").transferControlToOffscreen() : undefined;
+  worker.postMessage(canvas ? { ...data, canvas } : data, [...buffers(data), ...(canvas ? [canvas] : [])]);
+});
+</script>

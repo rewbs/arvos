@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>Sandbox check</title>
+<script type="module">
+import { InstrumentHost } from "/instruments/host.js";
+import { main } from "./common.js";
+
+const raw = { schema: "lactoseq.score/1", duration_sec: 4, beats: [0, 0.5, 1, 1.5], signals: [], hits: {} };
+const size = { width: 16, height: 16, capture: true };
+const frame = (index) => ({ time: index / 60, duration: 1 / 60, index, samples: 1, shutter: 0.5 });
+
+async function attempt(id) {
+  let ticks = 0, told = null;
+  const decisions = [];
+  const beat = setInterval(() => ticks++, 20);
+  const started = performance.now();
+  const host = new InstrumentHost({ container: document.body, onFail: (reason) => { told = reason; },
+    log: (_, { decision }) => decisions.push(decision), limits: { load: 1500, draw: 1500 }, retries: [20, 40, 80] });
+  const outcome = { first: null, second: null };
+  try {
+    await host.start({ id, base: new URL("/fixtures/", location), raw, bin: new ArrayBuffer(0), project: {} });
+    outcome.first = new Uint8Array((await host.draw(frame(0), size)).pixels)[1];
+    outcome.second = new Uint8Array((await host.draw(frame(1), size)).pixels)[1];
+  } catch (error) { outcome.error = error.message; }
+  clearInterval(beat);
+  const ms = performance.now() - started;
+  if (!told) host.stop();
+  const left = document.querySelectorAll("iframe").length;
+  return { id, ...outcome, told, restarts: decisions.filter((d) => d === "restarting").length, frames_left: left, page_kept_running: ticks >= (ms / 20) * 0.6 };
+}
+
+main(async ({ ids }) => {
+  const results = [];
+  for (const id of ids) results.push(await attempt(id));
+  return { results };
+});
+</script>

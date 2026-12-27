@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><title>A busy graphics card</title>
+<!-- Keeps the graphics card busy until it is closed, for check_timing.mjs. Tells the server once the first work is done. -->
+<script type="module">
+const post = (path, body) => fetch(path, { method: "POST", body: JSON.stringify(body) });
+try {
+  const { depth, target_ms } = await (await fetch("/job")).json();
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) throw new Error("the browser offers no graphics card");
+  const device = await adapter.requestDevice();
+  const module = device.createShaderModule({ code: `
+@group(0) @binding(0) var<uniform> steps: vec4<u32>;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+  return vec4(array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0))[i], 0.0, 1.0);
+}
+@fragment fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+  var v = pos.xy / 1024.0;
+  for (var i = 0u; i < steps.x; i++) { v = fract(sin(v.yx * 1.7 + vec2(0.3, 0.1)) * 1.3 + v); }
+  return vec4(v, 0.5, 1.0);
+}` });
+  const pipeline = device.createRenderPipeline({ layout: "auto", vertex: { module }, fragment: { module, targets: [{ format: "rgba8unorm" }] } });
+  const view = device.createTexture({ size: [1024, 1024], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT }).createView();
+  const uniform = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: uniform } }] });
+  const work = async (steps) => {
+    device.queue.writeBuffer(uniform, 0, new Uint32Array([steps, 0, 0, 0]));
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }] });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.draw(3);
+    pass.end();
+    const started = performance.now();
+    device.queue.submit([encoder.finish()]);
+    await device.queue.onSubmittedWorkDone();
+    return performance.now() - started;
+  };
+  // Cards differ, so find the work that takes this one about `target_ms`.
+  let steps = 64;
+  await work(steps);   // the first also pays for the shader
+  while (await work(steps) < target_ms && steps < 2 ** 20) steps *= 2;
+  await post("/busy", { steps });
+  await Promise.all(Array.from({ length: depth }, async () => { for (;;) await work(steps); }));
+} catch (error) { await post("/busy", { error: String(error?.stack ?? error) }); }
+</script>

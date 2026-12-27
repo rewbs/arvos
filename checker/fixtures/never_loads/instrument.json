@@ -1,0 +1,1 @@
+{ "schema": "lactoseq.instrument/1", "id": "never_loads", "title": "Never finishes loading", "files": ["main.js"], "needs": {}, "budget_ms": { "preview": 16 }, "moments": [], "controls": [] }

@@ -1,0 +1,36 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "ring_three",
+  "title": "Three Ring",
+  "about": "A ring of pillars under a low sun. A wave gathers and runs through them on every kick, and a ball in the middle swells with the lead.",
+  "files": [
+    "main.js",
+    "three_stage.js",
+    "three.webgpu.min.js",
+    "three.core.min.js"
+  ],
+  "needs": {
+    "hits": [
+      "kick"
+    ],
+    "signals": [
+      "loud",
+      "lead"
+    ]
+  },
+  "budget_ms": {
+    "preview": 16
+  },
+  "moments": [],
+  "events": [],
+  "controls": [
+    {
+      "id": "height",
+      "label": "Wave height",
+      "min": 0,
+      "max": 3,
+      "default": 1.4,
+      "about": "How far a kick lifts the pillars."
+    }
+  ]
+}

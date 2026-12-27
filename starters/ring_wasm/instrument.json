@@ -1,0 +1,12 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "ring_wasm",
+  "title": "Ring in Rust",
+  "about": "The ring as 10,560 grains. Rust works out where each one lies, compiled to WebAssembly.",
+  "files": ["main.js", "grains.wgsl", "ring.bin"],
+  "needs": { "hits": ["kick"], "signals": ["lead", "bass"] },
+  "budget_ms": { "preview": 16 },
+  "controls": [
+    { "id": "push", "label": "Push", "min": 0, "max": 2, "default": 1, "about": "How far a kick throws the grains." }
+  ]
+}

@@ -1,0 +1,1 @@
+{ "schema": "lactoseq.instrument/1", "id": "wasm_hangs", "title": "Never comes back from WebAssembly", "files": ["main.js", "spin.bin"], "needs": {}, "budget_ms": { "preview": 16 }, "moments": [], "controls": [] }

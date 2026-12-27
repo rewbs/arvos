@@ -1,0 +1,16 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "words",
+  "title": "Words",
+  "about": "Every line of the song stands over a dark mirror. Each word lights up as it is sung, and a sphere rolls past in front.",
+  "files": ["main.js", "layout.js", "letters.js", "words.wgsl"],
+  "needs": {},
+  "text": "draws",
+  "budget_ms": { "preview": 16 },
+  "moments": [],
+  "events": [],
+  "controls": [
+    { "id": "size", "label": "Letter size", "min": 0.4, "max": 1.4, "default": 1, "about": "How large the words are. Long lines, and lines sung together, stay small enough to have room." },
+    { "id": "mirror", "label": "Mirror", "min": 0, "max": 1, "default": 0.45, "about": "How clearly the floor shows the words." }
+  ]
+}

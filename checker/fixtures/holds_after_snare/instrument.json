@@ -1,0 +1,12 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "holds_after_snare",
+  "title": "Holds After a Snare Fixture",
+  "files": ["main.js", "way.js"],
+  "needs": { "hits": ["snare"] },
+  "budget_ms": { "preview": 16 },
+  "moments": [
+    { "id": "crest", "label": "Crest", "about": "The journey is measured from here", "default_beat": 2 }
+  ],
+  "controls": []
+}

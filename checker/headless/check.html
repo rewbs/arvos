@@ -1,0 +1,333 @@
+<!doctype html><meta charset="utf-8"><title>Instrument check</title>
+<script type="module">
+import { fetchAs, readInstrument } from "/instruments/host.js";
+import { log, main, openSong, startInstrument as startSandbox } from "./common.js";
+import { testAutomation } from "./automation.js";
+import { testEditedHits } from "./edited_hits.js";
+import { tell, testBusyDrums } from "./busy_drums.js";
+import { buildBlackPatchBursts, detectBlackPatches } from "./black_patch.js";
+import { HIT_TRACKS } from "./event_music.js";
+import { compareFlashing } from "./flash_against.js";
+import { logWithoutWords, testLineSight } from "./line_sight.js";
+import { lineTimes } from "./line_times.js";
+import { songLoudness } from "./loudness.js";
+import { testMotionBlur } from "./motion_blur.js";
+import { measurePasses } from "./passes.js";
+import { readOther } from "./other_version.js";
+import { change, emptiest, savePicture, spread } from "./pictures.js";
+import { drawQuietLoud } from "./quiet_loud.js";
+import { scanSong } from "./scan.js";
+import { startWithCopy, takeSnapshot, timesFetched } from "./snapshot.js";
+import { REFERENCE, compareVersions, measureTiming } from "./timing.js";
+import { edges, moveText, respell, shiftSong, shiftedReport } from "./shift.js";
+import { testShortScores } from "./short_scores.js";
+import { roomToMove } from "./nudge.js";
+import { testWordLanes } from "./word_lanes.js";
+import { resolveProject } from "/instruments/manifest.js";
+import { makePackage, packageDigest } from "/instruments/package.js";
+import { createScore } from "/instruments/score.js";
+import { listener } from "/instruments/suggest.js";
+import { scoreText } from "/instruments/text.js";
+
+const SMALL = { width: 320, height: 180, capture: true };
+const LINE_PICTURE = { width: 640, height: 360, capture: true };
+const TINY = { width: 96, height: 54, capture: true };
+/** What the tests after the one of motion blur may need on a busy card. That one only warns, so it must not use up their time. */
+const AFTER_BLUR_MS = 90_000;
+/** What it takes to hand over a report when nothing else is left to do. */
+const ANSWER_MS = 15_000;
+const still = (time, by = 0, index = time) => ({ time: time + by, duration: 1 / 60, index: Math.round(index * 60), samples: 1, shutter: 0.5 });
+/** The largest change in any patch of 20 by 20 pixels. Film grain, which differs from frame to frame, averages out in a patch. */
+function patchChange(a, b, { width, height }) {
+  const patch = 20, across = Math.ceil(width / patch), sums = new Float64Array(across * Math.ceil(height / patch) * 3), sizes = sums.slice();
+  for (let i = 0; i < a.length; i++) {
+    if (i % 4 === 3) continue;
+    const p = i >> 2, at = (Math.floor(Math.floor(p / width) / patch) * across + Math.floor((p % width) / patch)) * 3 + (i % 4);
+    sums[at] += a[i] - b[i];
+    sizes[at]++;
+  }
+  return Math.max(...sums.map((v, i) => Math.abs(v) / sizes[i]));
+}
+const round = (x) => Number(x.toFixed(2));
+/** A line of two words from every so-manieth beat to the next. */
+const lines = (beats, every) => scoreText({ cues: beats.flatMap((t, i) => (i % every ? [] : [{ id: `line_${i}`, start_sec: t, end_sec: beats[i + every] ?? t + 1, text: `Line ${i}` }])) });
+
+main(async ({ timeout_ms, sizes, only, vary, limits, lensFrom, lensTo, lensHz = 10, flashHz = 20, blackPatchFps = 60, blackPatchBursts = 14, blackPatchBurstFrames = 16, ...job }) => {
+  performance.setResourceTimingBufferSize(10_000);
+  const { against: otherLibrary, ...opened } = await openSong(job);
+  const read = (base, role) => takeSnapshot({ id: opened.id, base, role, log, readInstrument, makePackage, packageDigest });
+  const [{ instrument, digest, files }, other] = await Promise.all([read(opened.base, "checked"), otherLibrary && readOther(() => read(otherLibrary, "against"), startSandbox)]);
+  const song = { ...opened, instrument }, { start: startInstrument, sandboxes } = startWithCopy(startSandbox);
+  /** What was checked goes into every report. */
+  const folder = new URL(`${opened.id}/`, opened.base ?? new URL("/instruments/", location));
+  const reportOf = (found) => ({ ...found, package: { instrument: opened.id, digest, files, sandboxes: sandboxes(), reads: timesFetched(performance.getEntriesByType("resource"), folder, Object.keys(files)) } });
+  let host = await startInstrument(song);
+  // An instrument that uses words is looked at with some, also when the song has none.
+  const stand_in = Boolean(host.manifest.text) && !host.project.text.length;
+  if (stand_in) {
+    song.project = { ...song.project, text: lines(song.raw.beats, 16) };
+    await host.update({ text: song.project.text });
+  }
+  const { project, manifest, clock } = host;
+  const length = song.raw.duration_sec;
+  const shootFrom = async (from, time, size = SMALL, ...frame) => {
+    const pixels = new Uint8Array((await from.draw(still(time, ...frame), size)).pixels);
+    if (pixels.length !== size.width * size.height * 4) throw new Error(`the picture at ${time} s has ${pixels.length} bytes`);
+    return pixels;
+  };
+  const shoot = (...picture) => shootFrom(host, ...picture);
+  const shootAll = async (times) => { const out = new Map(); for (const t of times) out.set(t, await shoot(t)); return out; };
+  const beat = (clock.timeAt(100) - clock.timeAt(0)) / 100;
+  const spots = [...new Set([
+    ...Array.from({ length: 28 }, (_, i) => round((i + 0.5) * length / 28)),
+    ...project.moments.map((m) => round(Math.min(m.time_sec + 0.15, length - 0.05))),
+  ])].sort((a, b) => a - b);
+  const cost = async (from, t, size) => (await from.draw(still(t), { ...size, capture: false })).ms;
+  /** What a picture costs, beside a reference that always costs the same. The last test, so it stops the instrument. */
+  const timed = async () => {
+    const reference = await startSandbox({ raw: song.raw, bin: song.bin, instrument: REFERENCE, project: {} });
+    try {
+      const found = await measureTiming({ draw: (...picture) => cost(host, ...picture), drawReference: (...picture) => cost(reference, ...picture), sizes, spots });
+      if (!other) return found;
+      const against = await compareVersions({ host, start: () => other.start(song), draw: cost, sizes, spots, left_ms: timeout_ms - ANSWER_MS - performance.now() });
+      against.digest = other.digest;
+      await tell(log, "instrument_against", against);
+      return { ...found, against };
+    } finally {
+      reference.stop();
+      host.stop();
+    }
+  };
+  /** The same with recorded controls, in sandboxes of its own. */
+  const automated = () => testAutomation({ start: (p) => startInstrument({ ...song, project: p }), manifest, raw: song.raw, project, size: sizes[0], picture: SMALL });
+  // The hits as the instrument was given them, so with the artist's corrections.
+  const hits = Object.fromEntries(HIT_TRACKS.map((name) => [name, project.hits?.[name] ?? song.raw.hits?.[name]]));
+  /** Flashing and close-ups, over the song or the requested window. */
+  const scan = () => scanSong({ shoot, size: TINY, length, from: lensFrom, to: lensTo, lensHz, flashHz, hits,
+    loudness: songLoudness(song), moments: project.moments, save: savePicture, log, mode: only === "scan" ? "scan_only" : "whole_check" });
+  /** The flashing scan with busy made-up drums at a few places, in a sandbox of its own. `keep_ms`: the time to leave for what comes after it. */
+  const busyDrums = ({ from, to, local_flash, keep_ms }) => testBusyDrums({ song: { ...song, project }, manifest, start: startInstrument, shoot: shootFrom, size: TINY,
+    sections: (song.raw.sections ?? []).map((s) => s.time_sec), moments: project.moments.map((m) => m.time_sec), spots, from, to, own: hits, own_events: local_flash.events,
+    lensHz, flashHz, save: savePicture, log, left_ms: timeout_ms - keep_ms - performance.now() });
+  if (only === "scan") {
+    // The whole check scans with a sandbox that had the made-up words from its start.
+    if (stand_in) { host.stop(); host = await startInstrument(song); }
+    const { frames, from, to, ...found } = await scan();
+    host.stop();
+    const report = { title: manifest.title, budget_ms: manifest.budget_ms?.preview ?? 16, ...found, busy_drums: await busyDrums({ from, to, local_flash: found.local_flash, keep_ms: ANSWER_MS }) };
+    if (!other) return reportOf(report);
+    // Last, so that a slow or broken earlier version costs nothing but the comparison with it.
+    const flash_against = await compareFlashing({ frames, size: TINY, sampleHz: found.local_flash.sample_hz, start: () => other.start(song), shoot: shootFrom, hits, loudness: songLoudness(song), left_ms: timeout_ms - ANSWER_MS - performance.now() });
+    flash_against.digest = other.digest;
+    await tell(log, "instrument_flash_against", flash_against);
+    return reportOf({ ...report, flash_against });
+  }
+  /** Matched pictures with one signal low and high, in sandboxes of its own and after every test, so that it changes none of them. */
+  const varied = () => drawQuietLoud({ song: { ...song, project }, signal: vary.signal, declared: manifest.needs?.signals, size: SMALL,
+    start: startInstrument, shoot: shootFrom, save: savePicture, log, left_ms: vary.left_ms });
+  if (only === "automation") {
+    host.stop();
+    return reportOf({ title: manifest.title, budget_ms: manifest.budget_ms?.preview ?? 16, automation: await automated() });
+  }
+  if (only === "passes") {
+    // The profiler wraps the device it is given, so this takes a sandbox of its own.
+    host.stop();
+    const profiler = await fetchAs(new URL("./pass_profiler.js", location), "text", undefined, { log });
+    const profiled = await startInstrument({ ...song, project, profiler });
+    const draw = (t, size) => profiled.draw(still(t), { ...size, capture: false });
+    try { return reportOf({ title: manifest.title, budget_ms: manifest.budget_ms?.preview ?? 16, spots: spots.length, pass_timing: await measurePasses({ draw, size: sizes[0], spots, log }) }); } finally { profiled.stop(); }
+  }
+  if (only === "time") {
+    // The whole check comes to this test with an instrument that has already drawn the song.
+    for (const t of spots) await shoot(t);
+    return reportOf({ title: manifest.title, budget_ms: manifest.budget_ms?.preview ?? 16, spots: spots.length, ...await timed() });
+  }
+
+  // For anything the first look misses, such as an effect that lasts a third of a second.
+  const fine = Array.from({ length: Math.floor(length * 5) }, (_, i) => i / 5 + 0.05);
+  let fineBase;
+
+  const base = await shootAll(spots);
+  const flat = (pictures) => spots.filter((t) => spread(pictures.get(t)) < 4);
+  const blank = flat(base), empty_pictures = emptiest(base, SMALL);
+  await log("empty_pictures", empty_pictures);
+
+  const biggest = async (times, before = base) => {
+    let best = { change: 0, time: null };
+    for (const t of times) {
+      const d = change(before.get(t), await shoot(t));
+      if (d > best.change) best = { change: round(d), time: t };
+    }
+    return best;
+  };
+  const controls = [];
+  for (const spec of manifest.controls ?? []) {
+    let best = { change: 0 };
+    const extremes = [spec.min, spec.max].filter((v) => v !== spec.default);
+    const set = (value) => host.update({ ...project, controls: { ...project.controls, [spec.id]: value } });
+    for (const value of extremes) {
+      await set(value);
+      const found = await biggest(spots);
+      if (found.change > best.change) best = { ...found, at: value };
+    }
+    if (best.change < 0.5) {
+      const tiny = async () => { const out = new Map(); for (const t of fine) out.set(t, await shoot(t, TINY)); return out; };
+      if (!fineBase) { await host.update(project); fineBase = await tiny(); }
+      for (const value of extremes) {
+        await set(value);
+        for (const [t, p] of await tiny()) {
+          const d = change(fineBase.get(t), p);
+          if (d > best.change) best = { change: round(d), time: t, at: value };
+        }
+      }
+    }
+    controls.push({ id: spec.id, ...best });
+  }
+
+  const moments = [];
+  for (const [i, moment] of project.moments.entries()) {
+    const by = roomToMove(project.moments, i, beat, length);
+    if (!by) { moments.push({ id: moment.id, by, change: 0, time: null }); continue; }
+    const near = [-1.5, -0.9, -0.5, -0.1, 0.1, 0.5, 0.9, 1.5].map((n) => moment.time_sec + n * by).filter((t) => t >= 0 && t < length);
+    await host.update(project);
+    const before = await shootAll(near);
+    await host.update({ ...project, moments: project.moments.map((m) => (m.id === moment.id ? { ...m, time_sec: m.time_sec + by } : m)) });
+    moments.push({ id: moment.id, by: round(by), ...await biggest(near, before) });
+  }
+
+  // Every event a beat later; each event taken away in turn; no events at all; and one on every second beat of the song.
+  const events = [];
+  for (const track of manifest.events ?? []) {
+    const set = (list) => host.update({ ...project, events: { ...project.events, [track.id]: list } });
+    const inSong = (list) => list.filter((e) => e.time_sec < length);
+    // A song without events of its own is tested with the film's, or with one in the middle.
+    const middle = { time_sec: length / 2, end_sec: length / 2 + beat };
+    const own = [inSong(project.events[track.id]), resolveProject(manifest, clock, {}, length).events[track.id], [middle]].find((list) => list.length);
+    const during = (e) => [0.1, 0.5, 0.9, 1.5].map((n) => e.time_sec + n * Math.max(beat, (e.end_sec ?? 0) - e.time_sec)).filter((t) => t < length);
+    const near = [...new Set(own.flatMap(during))];
+    await set(own);
+    const before = await shootAll(near);
+    await set(own.map((e) => ({ ...e, time_sec: e.time_sec + beat, ...(track.span ? { end_sec: e.end_sec + beat } : {}) })));
+    const moved = await biggest(near, before), ignored = [];
+    for (const event of own) {
+      await set(own.filter((e) => e !== event));
+      if ((await biggest(during(event), before)).change < 0.5) ignored.push(round(event.time_sec));
+    }
+    const crowd = song.raw.beats.filter((_, i) => i % 2).map((t) => ({ time_sec: t, end_sec: t + ((own[0].end_sec ?? 0) - own[0].time_sec || beat) }));
+    const flatWith = async (list) => { await set(list); return flat(await shootAll(spots)).length; };
+    events.push({ id: track.id, count: own.length, ...moved, ignored, flat_with_none: await flatWith([]), flat_with_many: await flatWith(crowd) });
+  }
+
+  // The same with the words: a beat later, other letters at the same times, each line taken away, none, and one on every second beat.
+  let words = null;
+  if (manifest.text) {
+    const set = (text) => host.update({ ...project, text }), own = project.text.filter((l) => l.start < length);
+    const during = (l) => [0.2, 0.5, 0.8].map((n) => l.start + n * (l.end - l.start)).filter((t) => t < length), near = [...new Set(own.flatMap((l) => [...during(l), ...edges(l, beat).filter((t) => t < length)]))];
+    await set(own);
+    const before = await shootAll(near), ignored = [];
+    await set(moveText(own, beat));
+    const moved = await biggest(near, before);
+    await set(respell(own));
+    const reworded = await biggest(near, before);
+    for (const line of own) {
+      await set(own.filter((l) => l !== line));
+      if ((await biggest(during(line), before)).change < 0.5) ignored.push(round(line.start));
+    }
+    const flatWith = async (text) => { await set(text); return flat(await shootAll(spots)).length; };
+    words = { id: "words", use: manifest.text, stand_in, count: own.length, ...moved, reworded, ignored, flat_with_none: await flatWith([]), flat_with_many: await flatWith(lines(song.raw.beats, 2)) };
+  }
+
+  // Only times: check.mjs lists the brief moments between two of the lines, without drawing them.
+  const lyric_transitions = lineTimes({ use: manifest.text, lines: stand_in ? [] : project.text, duration: length });
+
+  // Few songs have words on another lane than the lead's, so those are always made up.
+  const showing = spots.filter((t) => !blank.includes(t)), look = showing.length ? showing : spots;
+  const word_lanes = await testWordLanes({ host, shoot: shootFrom, toText: scoreText, manifest, project, length, spots: look });
+
+  // Every edit so far was only compared with the picture before it. This one is compared with a fresh load of the edited project.
+  const edited_hits = await testEditedHits({ host, start: (p) => startInstrument({ ...song, project: p }), shoot: shootFrom, manifest, raw: song.raw, project, spots: look });
+
+  // What the lab would suggest for this song, against where the moments are now.
+  const ears = listener(createScore(song.raw, song.bin, project)), guesses = ears.moments(manifest.moments) ?? [];
+  const hints = { unheard: ears.unheard(manifest), moments: guesses.map((g, i) => ({ id: g.id, beats_away: round(clock.beatAt(g.time_sec) - clock.beatAt(project.moments[i].time_sec)) })) };
+
+  // The same moments again, back to front, in a sandbox that has never drawn anything else.
+  host.stop();
+  host = await startInstrument(song);
+  const repeat = await biggest([...spots].reverse());
+
+  // The same song with a longer intro. From the first moment on, every picture must have moved with it.
+  host.stop();
+  const { by, ...moved } = shiftSong({ ...song, project });
+  host = await startInstrument(moved);
+  const first = project.moments[0]?.time_sec ?? 0;
+  // Once with the frame numbers of the first look, so that nothing at all may differ, and once with those the longer song
+  // really has, so that a time hidden behind a frame number shows.
+  const drifted = [], renumbered = [];
+  for (const t of spots.filter((s) => s >= first)) {
+    drifted.push({ time: t, change: round(change(base.get(t), await shoot(t, SMALL, by))) });
+    renumbered.push({ time: t, change: round(patchChange(base.get(t), await shoot(t, SMALL, by, t + by), SMALL)) });
+  }
+  const shifted = shiftedReport({ by, use: manifest.text, stand_in, drifted, renumbered, limits });
+  await log("longer_intro", { spots: shifted.spots, changed: shifted.changed, first: shifted.first });
+  host.stop();
+
+  // The first moments of the song only, each length in a sandbox of its own.
+  const short_scores = await testShortScores({ song: { ...song, project }, start: startInstrument, shoot: shootFrom, log });
+  host = await startInstrument(song);
+
+  const { frames: scanFrames, from: scanFrom, to: scanTo, ...scanned } = await scan();
+  const busy_drums = await busyDrums({ from: scanFrom, to: scanTo, local_flash: scanned.local_flash, keep_ms: AFTER_BLUR_MS });
+
+  // Where the picture jumps, a finished frame may blend both sides. Only this test draws frames of several instants.
+  const motion_blur = await testMotionBlur({ draw: async (frame, size) => new Uint8Array((await host.draw(frame, size)).pixels), size: SMALL, scan: scanFrames, scanSize: TINY,
+    hits, from: scanFrom, to: scanTo, save: savePicture, log, until: timeout_ms - AFTER_BLUR_MS });
+
+  // A line that shows somewhere passed above. This looks for the moments when it does not, or only in part, in a sandbox of its own.
+  const line_sight = await testLineSight({ song: { ...song, project }, start: (s) => startInstrument(s, { log: logWithoutWords(log) }), shoot: shootFrom, manifest, size: SMALL, picture: LINE_PICTURE, hits, scan: scanFrames, scanSize: TINY,
+    stand_in, save: savePicture, log, until: timeout_ms - AFTER_BLUR_MS });
+
+  // Render short bursts of consecutive frames at full render cadence (60 fps) across
+  // representative points of the scanned window to catch single-frame solid black patches
+  // (e.g. NaN spread by bloom) and non-finite/invalid pixels.
+  const burstPlan = buildBlackPatchBursts(scanFrom, scanTo, {
+    momentTimes: project.moments.map((m) => m.time_sec),
+    durationSec: length,
+    sampleFps: blackPatchFps,
+    burstCount: blackPatchBursts,
+    burstFrames: blackPatchBurstFrames,
+  });
+  const capturedBursts = [];
+  for (const burst of burstPlan.bursts) {
+    const frames = [];
+    for (const f of burst.frames) {
+      const pixels = new Uint8Array((await host.draw({
+        time: f.time,
+        duration: 1 / burstPlan.sampleFps,
+        index: f.index,
+        samples: 1,
+        shutter: 0.5,
+      }, SMALL)).pixels);
+      if (pixels.length !== SMALL.width * SMALL.height * 4) {
+        throw new Error(`the picture at ${f.time} s has ${pixels.length} bytes`);
+      }
+      frames.push({ time: f.time, index: f.index, score: f.score, pixels });
+    }
+    capturedBursts.push({ frames });
+  }
+  const black_patch = detectBlackPatches(capturedBursts, { ...SMALL, sampleFps: burstPlan.sampleFps, hits });
+  black_patch.from_sec = round(scanFrom);
+  black_patch.to_sec = round(scanTo);
+  black_patch.moments_total = burstPlan.moments_total;
+  black_patch.moments_covered = burstPlan.moments_covered;
+  black_patch.burst_thinning_reason = burstPlan.burst_thinning_reason;
+  const { decision, reason, excused_frames, unexcused_frames, runs } = black_patch;
+  await log("black_patch", { decision, reason, excused_frames, unexcused_frames, runs });
+
+  const report = reportOf({ title: manifest.title, budget_ms: manifest.budget_ms?.preview ?? 16, spots: spots.length, blank, empty_pictures, controls, moments, events, words, word_lanes, lyric_transitions, edited_hits, hints, repeat, shifted, short_scores, ...scanned, busy_drums, motion_blur, line_sight, black_patch, ...await timed(), automation: await automated() });
+  if (!vary) return report;
+  // Handed over first, so that not even a browser that crashes while it draws the pairs loses what the tests found.
+  await fetch("/finished", { method: "POST", body: JSON.stringify(report) });
+  return reportOf({ ...report, quiet_loud: await varied() });
+});
+</script>

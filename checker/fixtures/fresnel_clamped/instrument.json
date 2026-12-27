@@ -1,0 +1,14 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "fresnel_clamped",
+  "title": "Fresnel Bloom Clamped Fixture",
+  "files": ["main.js"],
+  "needs": {},
+  "budget_ms": { "preview": 32 },
+  "moments": [
+    { "id": "crest", "label": "Crest", "about": "Reference phase moment", "default_beat": 6 }
+  ],
+  "controls": [
+    { "id": "glow", "label": "Rim glow", "about": "Fresnel rim and bloom intensity", "min": 0.2, "max": 1.8, "default": 1.0 }
+  ]
+}

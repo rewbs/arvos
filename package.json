@@ -1,0 +1,7 @@
+{
+  "name": "arvos",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": "https://github.com/rewbs/arvos"
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "hit_pulse",
+  "title": "Edited Hits Fixture",
+  "files": ["main.js"],
+  "needs": { "hits": ["kick"] },
+  "budget_ms": { "preview": 16 },
+  "moments": [
+    { "id": "crest", "label": "Crest", "about": "The stripes are counted from here", "default_beat": 2 }
+  ],
+  "controls": []
+}

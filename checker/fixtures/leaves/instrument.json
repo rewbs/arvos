@@ -1,0 +1,1 @@
+{ "schema": "lactoseq.instrument/1", "id": "leaves", "title": "Navigates away with the song", "files": ["main.js"], "needs": {}, "budget_ms": { "preview": 16 }, "moments": [], "controls": [] }

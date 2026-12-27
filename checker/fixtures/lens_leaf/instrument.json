@@ -1,0 +1,17 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "lens_leaf",
+  "title": "Lens Leaf Test Fixture",
+  "files": ["main.js"],
+  "needs": {},
+  "budget_ms": { "preview": 16 },
+  "moments": [
+    { "id": "leaf_pass", "label": "Leaf pass", "about": "When the leaf crosses the view", "default_beat": 6 }
+  ],
+  "controls": [
+    { "id": "close_flash", "label": "Close leaf flash", "about": "Leaf passes close to the camera for 0.2 s", "min": 0, "max": 1, "default": 1 },
+    { "id": "mid_leaf", "label": "Mid-scene leaf", "about": "Same leaf placed in the middle of the scene", "min": 0, "max": 1, "default": 0 },
+    { "id": "steady_fg", "label": "Steady foreground leaf", "about": "Foreground leaf staying in place for the whole shot", "min": 0, "max": 1, "default": 0 },
+    { "id": "dissolves", "label": "Dissolving picture", "about": "The picture turns into another one nine times, through a cloud", "min": 0, "max": 1, "default": 0 }
+  ]
+}

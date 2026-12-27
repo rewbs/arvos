@@ -1,0 +1,12 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "corner_flash",
+  "title": "Corner Flash Fixture",
+  "files": ["main.js"],
+  "needs": {},
+  "budget_ms": { "preview": 16 },
+  "moments": [
+    { "id": "crest", "label": "Crest", "about": "The stripes and the flashing are counted from here", "default_beat": 2 }
+  ],
+  "controls": []
+}

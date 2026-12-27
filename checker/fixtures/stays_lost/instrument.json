@@ -1,0 +1,1 @@
+{ "schema": "lactoseq.instrument/1", "id": "stays_lost", "title": "Loses the graphics card every time", "files": ["main.js"], "needs": {}, "budget_ms": { "preview": 16 }, "moments": [], "controls": [] }

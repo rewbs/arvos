@@ -1,0 +1,12 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "beat_or_loud",
+  "title": "Quiet and Loud Fixture",
+  "files": ["main.js", "pose.js"],
+  "needs": { "signals": ["loud"] },
+  "budget_ms": { "preview": 16 },
+  "moments": [
+    { "id": "crest", "label": "Crest", "about": "The beats are counted from here", "default_beat": 2 }
+  ],
+  "controls": []
+}

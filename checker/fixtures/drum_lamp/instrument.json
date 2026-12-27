@@ -1,0 +1,12 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "drum_lamp",
+  "title": "Busy Drums Fixture",
+  "files": ["main.js", "lamp.js"],
+  "needs": { "hits": ["kick", "snare"] },
+  "budget_ms": { "preview": 16 },
+  "moments": [
+    { "id": "crest", "label": "Crest", "about": "The stripes are counted from here", "default_beat": 2 }
+  ],
+  "controls": []
+}

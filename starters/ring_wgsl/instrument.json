@@ -1,0 +1,12 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "ring_wgsl",
+  "title": "Ring",
+  "about": "The smallest useful instrument: 48 blades in a ring. A kick pushes them out, a snare turns them, and the melody lights them.",
+  "files": ["main.js", "ring.wgsl"],
+  "needs": { "hits": ["kick", "snare"], "signals": ["lead", "bass"] },
+  "budget_ms": { "preview": 16 },
+  "controls": [
+    { "id": "push", "label": "Push", "min": 0, "max": 2, "default": 1, "about": "How far a kick throws the blades." }
+  ]
+}

@@ -1,0 +1,1 @@
+{ "schema": "lactoseq.instrument/1", "id": "reaches_out", "title": "Tries to leave the sandbox", "files": ["main.js"], "needs": {}, "budget_ms": { "preview": 16 }, "moments": [], "controls": [] }

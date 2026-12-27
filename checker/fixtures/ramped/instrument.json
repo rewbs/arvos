@@ -1,0 +1,15 @@
+{
+  "schema": "lactoseq.instrument/1",
+  "id": "ramped",
+  "title": "Recorded Controls Fixture",
+  "files": ["main.js"],
+  "needs": {},
+  "budget_ms": { "preview": 16 },
+  "moments": [
+    { "id": "crest", "label": "Crest", "about": "The stripes are counted from here", "default_beat": 2 }
+  ],
+  "controls": [
+    { "id": "pace", "label": "Pace", "about": "Moves the stripes", "min": 0.2, "max": 2, "default": 1 },
+    { "id": "glow", "label": "Glow", "about": "How bright the stripes are", "min": 0.3, "max": 1, "default": 0.7 }
+  ]
+}
