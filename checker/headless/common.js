@@ -7,8 +7,8 @@ export const log = (event, fields) => post("/log", JSON.stringify({ event, ...fi
 
 /** `instrument` picks one of the song's instruments. Without it, the one the artist last worked on. `library`: it lies under /library/.
  * `against`: another version of it lies under /against/, and `against` of the answer is where.
- * `project` takes the place of the song's own film and words. */
-export async function openSong({ instrument: id, library, against, project: own }) {
+ * `project` takes the place of the song's own film and words, and `palette` that of the palette chosen in it. */
+export async function openSong({ instrument: id, library, against, project: own, palette }) {
   const cancel = new AbortController();
   const read = (path, as) => fetchAs(new URL(path, location), as, cancel.signal, { log });
   let raw, project, bin, track;
@@ -21,7 +21,8 @@ export async function openSong({ instrument: id, library, against, project: own 
     cancel.abort(error);
     throw error;
   }
-  return { id: id ?? project.instrument, raw, bin, project: own ?? { ...filmOf(project, id), text: scoreText(track) }, base: library ? new URL("/library/", location) : undefined, ...(against && { against: new URL("/against/", location) }) };
+  const film = own ?? { ...filmOf(project, id), text: scoreText(track) };
+  return { id: id ?? project.instrument, raw, bin, project: palette === undefined ? film : { ...film, palette }, base: library ? new URL("/library/", location) : undefined, ...(against && { against: new URL("/against/", location) }) };
 }
 
 export async function startInstrument(song, { onFail, log: say = log } = {}) {

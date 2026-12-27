@@ -19,7 +19,7 @@
  *
  *     node checker/check.mjs <song folder> [--instrument <id>] [--library <folder>]
  *       [--from <sec>] [--to <sec>] [--lens-out <folder>] [--vary <signal>] [--only time|automation|passes|scan]
- *       [--against <folder>]
+ *       [--against <folder>] [--palette <name or three colours>]
  *
  * `--vary loud` draws the song twice in fresh sandboxes, once with every sample of `loud` at 0.1 and once at 0.9, and saves one sheet with
  * the quiet picture above the loud one at six times. Hits, beats, sections, words, moments and controls stay the same.
@@ -58,8 +58,9 @@ import { judgeLongerIntro, longerIntroDetail } from "./longer_intro_verdict.mjs"
 import { judgeLyricTransitions, lyricTransitionLines } from "./lyric_transitions.mjs";
 import { judgeMotionBlur } from "./headless/motion_blur.js";
 import { motionBlurLine } from "./motion_blur_line.mjs";
+import { readPalette } from "./palette.mjs";
 import { PASS_FLAGS, judgePasses, passLines } from "./pass_verdict.mjs";
-import { emptiestLine, hitsAgainstRestLine, stillPlacesLine, suddenChangesLine } from "./picture_notes.mjs";
+import { emptiestLine, hitsAgainstRestLine, noiseCutLines, stillPlacesLine, suddenChangesLine } from "./picture_notes.mjs";
 import { encodePngRgba } from "./png.mjs";
 import { quietLoudLine, withoutPairs } from "./quiet_loud_line.mjs";
 import { readBody } from "./serve.mjs";
@@ -67,7 +68,7 @@ import { judgeShortScores, shortScoresLine } from "./short_scores_verdict.mjs";
 import { EXIT, ONLY, againstLine, decide, judgeTiming, timingLine } from "./timing_verdict.mjs";
 import { judgeWordLanes, wordLanesLine } from "./word_lanes_verdict.mjs";
 
-const USAGE = "usage: node checker/check.mjs <song folder> [--instrument <id>] [--library <folder>] [--from <sec>] [--to <sec>] [--lens-out <folder>] [--vary <signal>] [--only time|automation|passes|scan] [--against <folder>]";
+const USAGE = "usage: node checker/check.mjs <song folder> [--instrument <id>] [--library <folder>] [--from <sec>] [--to <sec>] [--lens-out <folder>] [--vary <signal>] [--only time|automation|passes|scan] [--against <folder>] [--palette <name or three colours>]";
 function readArguments() {
   try {
     return parseArgs({
@@ -81,6 +82,7 @@ function readArguments() {
         vary: { type: "string" },
         only: { type: "string" },
         against: { type: "string" },
+        palette: { type: "string" },
       },
     });
   } catch (error) {
@@ -88,7 +90,7 @@ function readArguments() {
     process.exit(2);
   }
 }
-const { values: { instrument, library, from, to, "lens-out": lensOut, vary, only, against }, positionals: [song, ...more] } = readArguments();
+const { values: { instrument, library, from, to, "lens-out": lensOut, vary, only, against, palette: paletteText }, positionals: [song, ...more] } = readArguments();
 if (!song || more.length) {
   console.error(USAGE);
   process.exit(2);
@@ -109,6 +111,8 @@ if (against !== undefined && only !== "time" && only !== "scan") {
   console.error("--against compares the time or the flashing of two versions, so it needs --only time or --only scan");
   process.exit(2);
 }
+let palette;
+try { palette = await readPalette(paletteText); } catch (error) { console.error(error.message); process.exit(2); }
 const songDir = resolve(song);
 const lensFrom = from !== undefined ? Number(from) : undefined;
 const lensTo = to !== undefined ? Number(to) : undefined;
@@ -140,7 +144,7 @@ const r = await runPage({
   page: "check.html",
   song: songDir,
   flags: only === "passes" ? PASS_FLAGS : [],
-  job: { timeout_ms: TIMEOUT_MS, sizes: only === "passes" ? [PASS_SIZE] : SIZES, only, limits: { moved: MOVED, renumbered: RENUMBERED }, ...(vary && { vary: { signal: vary, left_ms: VARY_MS - VARY_MARGIN_MS } }), instrument, library: Boolean(library), against: against !== undefined, ...(lensFrom !== undefined ? { lensFrom } : {}), ...(lensTo !== undefined ? { lensTo } : {}) },
+  job: { timeout_ms: TIMEOUT_MS, sizes: only === "passes" ? [PASS_SIZE] : SIZES, only, palette, limits: { moved: MOVED, renumbered: RENUMBERED }, ...(vary && { vary: { signal: vary, left_ms: VARY_MS - VARY_MARGIN_MS } }), instrument, library: Boolean(library), against: against !== undefined, ...(lensFrom !== undefined ? { lensFrom } : {}), ...(lensTo !== undefined ? { lensTo } : {}) },
   roots: { ...(library && { "/library/": resolve(library) }), ...(against !== undefined && { "/against/": resolve(against) }) },
   routes: ({ allow }) => ({
     "POST /finished": async (request, response) => {
@@ -261,4 +265,5 @@ for (const line of scanLines()) console.log(line);
 if (motionBlur) console.log(motionBlurLine(r.motion_blur, motionBlur));
 if (r.quiet_loud) console.log(quietLoudLine(r.quiet_loud));
 for (const line of blackPatchLines(r.black_patch)) console.log(line);
+for (const line of noiseCutLines(r.noise_cuts)) console.log(line);
 await finish(results.every(([, ok]) => ok) && scanJudged && blackPatchPassed(r.black_patch) && automation.decision !== "fail" && editedHits.decision !== "fail" && wordLanes.decision !== "fail" && shortScores.decision !== "fail");

@@ -5,7 +5,7 @@ drum, note, word and section before it is heard.
 
 **[See it at arvos.dev](https://arvos.dev)**
 
-This is a draft. Everything may still change, and your opinion counts most now.
+This is a draft, and everything may still change.
 
 ## What is here
 
@@ -22,7 +22,7 @@ This is a draft. Everything may still change, and your opinion counts most now.
 You need [Node.js](https://nodejs.org) 22 or later and a current Chrome or Edge. Pictures and videos from the command line also need [FFmpeg](https://ffmpeg.org).
 
 ```sh
-node get_song.mjs                      # a song with its finished score, 40 MB
+node get_song.mjs                      # a song with its finished score, 26 MB. The name of another one may follow: root_lift_the_road
 node checker/serve.mjs song --port 5190
 ```
 
@@ -53,8 +53,8 @@ If it hangs or breaks, the player takes it away and tells you why.
 ## Licence
 
 [MIT](LICENSE), except for these: the fonts in `instruments/fonts` have the licences that lie beside them, and Three.js in `starters/ring_three` is MIT too, by
-its own authors. The song that `get_song.mjs` fetches is *paintBlueEyesBlack* by The Mingeworthy Principles, with a voice from David Firth's *Spoilsbury Toast Boy 2*. It is here to
-try instruments with, and isn't under the MIT licence.
+its own authors. The songs that `get_song.mjs` fetches are here to try instruments with, and aren't under the MIT licence. They are
+by rewbs, made with Suno.
 
 The player and checker are copies of those in [Lactoseq](https://lactoseq.app), where the format comes from. Some names in the code, such as
 `lactoseq.instrument/1`, still say so. They will change once, together, with the first numbered version.

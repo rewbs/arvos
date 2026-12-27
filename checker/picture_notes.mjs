@@ -1,4 +1,4 @@
-/** The lines `check.mjs` prints for what it only measures in the pictures it draws anyway. None of them can fail or warn. */
+/** The lines `check.mjs` prints for what it only measures in the pictures it draws anyway, or reads in the shaders. None of them can fail or warn. */
 
 const more = (n) => (n > 0 ? `; and ${n} weaker` : "");
 
@@ -46,3 +46,8 @@ export function stillPlacesLine(s) {
   const places = s.places.map((p) => `${p.from_sec.toFixed(2)}-${p.to_sec.toFixed(2)} s (${percentOf(p.share)} unchanged, ${p.since_drum_sec.toFixed(2)} s after the ${s.drum})`);
   return `note  standing still in loud music: ${part} stops after ${s.found} of ${s.gaps} ${s.drum}s (${percentOf(after)} of its edges unchanged just after one, ${percentOf(before)} just before the next); longest: ${places.join(", ")}`;
 }
+
+/** See `headless/shader_noise.js`. One line for each function, and none when there is nothing to say. */
+export const noiseCutLines = ({ functions }) => functions.map((f) => `note  noise: ${f.file}:${f.line} \`${f.function}\` makes random numbers from fractions, and ${f.called_in}:${f.called_at} calls it for the next corner of a cell. `
+  + "Two cells can then disagree about the corner they share, which cuts straight lines through the picture. You may not see it on your own graphics card. "
+  + "Grain for single pixels is fine. For noise, count the corners in whole numbers, `vec2i(floor(p)) + vec2i(1, 0)`, as under \"Noise in a shader\" in the author guide");

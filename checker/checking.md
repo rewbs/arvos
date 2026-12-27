@@ -45,6 +45,14 @@ count as one, and a dark run cut off by the edge of the frames looked at is not 
 
 The pictures are read with 8 bits, where a `NaN` is simply black. So a shader that breaks only between two hits gets the same warning: look at the frame.
 
+## Noise that can cut straight lines
+
+`check.mjs` reads the shaders, also those inside `.js` files, and prints a `note` for every function that makes random numbers from fractions and
+is called for the next corner of a cell, such as `hash(i + vec2f(1., 0.))`. Two cells can round the corner they share differently, and such a function turns that into two unrelated numbers.
+Count the corners in whole numbers instead, `let c = vec2i(floor(p))` and then `hash(vec2f(c + vec2i(1, 0)))`, or better, make the random numbers from whole
+numbers too. The note changes no result. In the JSON it is `noise_cuts`, with the file and line of each function and of the call. It knows the usual way
+to write noise only: corners counted in a loop, or put into a `let` first, are not found.
+
 ## What the loudness moves
 
 **A film on a clock passes the test with a longer intro**, even if its biggest moves are the same in a quiet passage as in a loud one and only its

@@ -21,6 +21,8 @@ export async function create({ device, format, score, controls, file }) {
     kicks = list.length;
   };
   read({ score, controls });
+  // The light follows the melody a little smoothed. Note by note, a fast one would flash more than three times a second.
+  const leadAt = (now) => [-0.2, -0.1, 0, 0.1, 0.2].reduce((sum, off) => sum + score.signal("lead").at(now + off) / 5, 0);
 
   return {
     update: read,
@@ -28,7 +30,7 @@ export async function create({ device, format, score, controls, file }) {
     draw({ time }, { view, width, height }) {
       rust.place(time - begins, kicks, controls.push, score.signal("bass").at(time));
       device.queue.writeBuffer(places, 0, rust.memory.buffer, rust.places(), grains * 16);
-      device.queue.writeBuffer(uniform, 0, new Float32Array([width, height, score.signal("lead").at(time), 0]));
+      device.queue.writeBuffer(uniform, 0, new Float32Array([width, height, leadAt(time), 0]));
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 1] }] });
       pass.setPipeline(pipeline);

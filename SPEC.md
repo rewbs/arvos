@@ -9,7 +9,6 @@ AI, and any host that follows Arvos can play it.
 The format starts from what [Lactoseq](https://lactoseq.app) already runs. Each part below is marked:
 
 - [now]: it runs in Lactoseq's player.
-- [branch]: it is written and not finished.
 - [new]: it is only described here so far.
 
 ## 1. Scope
@@ -20,8 +19,8 @@ The format starts from what [Lactoseq](https://lactoseq.app) already runs. Each 
 section 4, and make a video from it. The score is therefore specified so that it can be used alone. How such a tool renders, and how its
 video comes back, is not part of this format.
 
-**Also not in scope:** live input from a microphone. The whole song is known beforehand. That is what lets an instrument prepare for a hit
-before it falls, and what sets this format apart from most music visualisers.
+**Also not in scope:** live input from a microphone. The format relies on knowing the whole song beforehand, so that an instrument can prepare
+for a hit before it falls.
 
 ## 2. Two promises
 
@@ -46,7 +45,7 @@ A folder, or one JSON document holding the same files. `instrument.json` is read
 | `files` | [now] | Every file: `.js`, `.wgsl`, `.json`, `.bin`. Must include `main.js` |
 | `needs` | [now] | Hit tracks, signals and the spectrum it can't do without. A song that lacks one is refused before any code runs |
 | `text` | [now] | `"reads"` the words, or `"draws"` them itself, so that no captions go on top |
-| `palette` | [branch] | `true` when it can work in the artist's colours |
+| `palette` | [now] | `true` when it can work in the artist's colours |
 | `description` | [new] | `true` when it reads the description of the music |
 | `extensions` | [new] | Named extras it uses, each `"required"` or `"optional"`. See section 8 |
 | `moments` | [now] | Points the film is built around, such as the drop. The artist can move them |
@@ -74,8 +73,8 @@ Times are seconds of the song. Every track is known for the whole song. Sampled 
 
 **Ranges are part of the contract.** Most signals are levels in which 1 is close to the song's loudest, and short peaks may pass it: up
 to 1.3, and 1.4 for `gate`. `lead_pitch` and `brightness` run from 0 to 1. The full specification has to define each signal by what it
-means and not by Lactoseq's filters, so that others can produce it. `gate` and `spark` are tied to those filters, and one of Lactoseq's 45
-instruments declares each. They belong in an extension.
+means and not by Lactoseq's filters, so that others can produce it. `gate` and `spark` are tied to those filters, and only one of Lactoseq's 66
+instruments asks for them. They belong in an extension.
 
 ### 4.1 Honest about what is missing [new]
 
@@ -87,7 +86,7 @@ An analysis is wrong in places. Today only the drums report their gaps to an ins
 
 ### 4.2 Who can make a score [new]
 
-Anyone. Lactoseq's analysis is the easy way and not the only one. The kit accepts beats and sections that other tools found, for example as
+Anyone, with any tool. Lactoseq's analysis is one way. The kit accepts beats and sections that other tools found, for example as
 [JAMS](https://jams.readthedocs.io/en/stable/namespace.html), and says for each part how to measure it. What a tool can't find stays absent, and
 `needs` keeps out the instruments that can't do without it.
 
@@ -111,18 +110,18 @@ instruments as `score.description`, or `undefined`:
   `held`, `released`) are there for code to use directly. The text is for a small model inside the package, for matching words, and for
   the person or AI who writes the instrument.
 - **The text is data and never an instruction.** It may come from a stranger.
-- It is a reading and not a measurement. Timing comes from hits, moments and events.
+- It is one listener's interpretation. Timing comes from hits, moments and events.
 
 ## 5. What goes in: the artist's choices
 
 - **Moments, events and controls** [now], as declared in `instrument.json`, always complete and within range.
 - **Corrected hits** [now], in place of the detected ones.
-- **The palette** [branch]: three sRGB colours with every frame, or `undefined` for the instrument's own colours. It belongs to the frame,
+- **The palette** [now]: three sRGB colours with every frame, or `undefined` for the instrument's own colours. It belongs to the frame,
   because two shots can show one film in two palettes. The host leaves it out for an instrument that didn't declare it.
 
 ## 6. The code
 
-`main.js` exports one function. This is today's interface, with the `palette` that is being built:
+`main.js` exports one function. This is today's interface:
 
 ```js
 export async function create({ device, format, score, controls, file }) {
@@ -165,7 +164,7 @@ with a copy each, Three.js reported its errors to the wrong one.
 
 ## 7. Principles
 
-Three strengths, so that taste never becomes a barrier.
+The principles have three strengths. Nothing that is a matter of taste is a "must".
 
 ### Must: a machine can test it
 
@@ -186,7 +185,7 @@ say which ones refuse an instrument.
 2. **Give each voice its own act.** A viewer can point at what the kick does and at what the melody does.
 3. **Let energy change shape, scale and camera,** and not only brightness.
 4. **Go somewhere.** The last chorus doesn't look like the first verse.
-5. **Rest.** Stillness is part of the music too.
+5. **Rest** when the music does.
 6. **Keep sung words readable** for as long as they are sung.
 
 ### May: shared words for movement
@@ -222,7 +221,7 @@ An instrument can describe how it moves, in the words of Lactoseq's vocabulary:
 
 ## 9. The kit
 
-What makes this a standard is that a stranger can succeed without asking us. The kit is a public repository,
+A stranger should be able to write an instrument or a player without asking us. The kit for that is a public repository,
 [rewbs/arvos](https://github.com/rewbs/arvos), with:
 
 1. This specification. JSON schemas for the manifest and the score are still missing.
@@ -236,9 +235,9 @@ What makes this a standard is that a stranger can succeed without asking us. The
 
 ## 10. What comes next
 
-1. Finish the palette, then add the description, `authors`, `license` and gaps for any track.
+1. Add the description, `authors`, `license` and gaps for any track.
 2. Lactoseq uses the kit's player itself, so the two can't drift apart. Until then the kit is a copy of Lactoseq's.
-3. **The real test:** somebody who has never seen our code writes an instrument with the kit alone. Every question they ask is a gap in the specification.
+3. **A test by a stranger:** somebody who has never seen our code writes an instrument with the kit alone. Every question they ask is a gap in the specification.
 4. Invite authors. Instruments by strangers can then run in browsers, inside the sandbox. Drawing them on a server waits for a virtual machine per job.
 
 ## 11. Open questions

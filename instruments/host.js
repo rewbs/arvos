@@ -1,7 +1,7 @@
 /** The editor's side of an instrument: loads it into the sandbox, asks it for pictures, and gives up on it safely. */
 import { readFonts } from "./fonts.js";
 import { beatClock } from "./score.js";
-import { RESERVED_FILES, performanceAt, missingInputs, resolveProject, validateManifest } from "./manifest.js";
+import { RESERVED_FILES, missingInputs, paletteColours, performanceAt, resolveProject, validateManifest } from "./manifest.js";
 
 const HERE = new URL("./", import.meta.url);
 const LIMITS_MS = { fetch: 30_000, ready: 10_000, load: 60_000, update: 10_000, draw: 10_000 };
@@ -153,6 +153,8 @@ export class InstrumentHost {
       throw new Error(`${manifest?.title || manifest?.id || "instrument"} includes ${reserved.join(", ")}, which ${reserved.length === 1 ? "is" : "are"} reserved by Lactoseq`);
     }
     const reader = await read(fetchAs(new URL("score.js", this.here), "text", signal, fetchOptions));
+    // Only for an instrument that works with the colours of a shot, so that nothing changes for the others.
+    const palette = manifest.palette && await read(fetchAs(new URL("shot_palette.js", this.here), "text", signal, fetchOptions));
     this.manifest = manifest;
     this.duration = raw.duration_sec;
     this.clock = beatClock(raw.beats);
@@ -164,7 +166,7 @@ export class InstrumentHost {
     }
     this.page = await read(fetchAs(new URL("frame.html", this.here), "text", signal, fetchOptions));
     const fonts = await read(readFonts(files, (name, as) => fetchAs(new URL(`fonts/${name}`, this.here), as, signal, fetchOptions)));
-    this.song = { files: { ...files, "score.js": reader }, raw, bin, ...(fonts && { fonts }), ...(profiler && { profiler }) };
+    this.song = { files: { ...files, "score.js": reader, ...(palette && { "shot_palette.js": palette }) }, raw, bin, ...(fonts && { fonts }), ...(profiler && { profiler }) };
     addEventListener("message", this.receive);
     return new Promise((resolve, reject) => {
       this.waiting.set("load", { type: "load", resolve, reject });
@@ -221,8 +223,23 @@ export class InstrumentHost {
     return this.call("update", { project: this.project });
   }
 
-  /** `frame`: `{time, duration, index, samples, shutter}`. With `capture` the answer carries RGBA `pixels`. */
-  draw(frame, { width, height, capture = false }) {
+  /** What the instrument is told about colours. One that has not declared `palette` is never told, and draws its own. */
+  colours(chosen) {
+    const supported = this.manifest?.palette === true, colours = chosen && supported ? paletteColours(chosen) : null;
+    const decision = colours ? "chosen" : chosen ? "ignored" : "original";
+    if (decision !== this.toldPalette) {
+      const reason = decision === "chosen" ? "artist_choice" : decision === "original" ? "nothing_chosen" : supported ? "invalid_palette" : "instrument_ignores_palette";
+      if (this.toldPalette || decision !== "original") this.log("instrument_palette", { decision, reason, instrument: this.manifest?.id });
+      this.toldPalette = decision;
+    }
+    return colours;
+  }
+
+  /** `frame`: `{time, duration, index, samples, shutter}`, and `palette`, the choice of the shot at that time. A film that is
+   * not in a show has one choice of its own, in its project. With `capture` the answer carries RGBA `pixels`. */
+  draw({ palette = this.project?.palette, ...frame }, { width, height, capture = false }) {
+    const colours = this.colours(palette);
+    if (colours) frame.palette = colours;
     return this.call("draw", { frame, width, height, capture, controls: performanceAt(this.project, frame.time) });
   }
 

@@ -6,7 +6,7 @@ const ID = /^(?!constructor$)[a-z][a-z0-9_]{0,47}$/;
 const MOST = { files: 64, needs: 64, moments: 64, events: 32, controls: 64, fields: 16, default: 2000 };
 const FILE = /^[a-z0-9_]+(\.[a-z0-9_]+)*\.(js|wgsl|json|bin)$/;
 /** Files the sandbox host provides itself, so an instrument may not list them. */
-export const RESERVED_FILES = Object.freeze(["score.js"]);
+export const RESERVED_FILES = Object.freeze(["score.js", "shot_palette.js"]);
 /** Moments keep at least this distance, so no stretch of the piece can collapse to nothing. */
 export const MIN_MOMENT_GAP_SEC = 0.1;
 /** The shortest event that has an end. */
@@ -81,6 +81,7 @@ export function validateManifest(m) {
     check(!files.includes(name), `files must not include ${name}, which is reserved by Lactoseq`);
   }
   check(m.text === undefined || TEXT.includes(m.text), 'text must be "reads" or "draws", or be left out');
+  check(m.palette === undefined || m.palette === true, "palette must be true, or be left out");
   check(m.needs === undefined || isObject(m.needs), "needs must be an object");
   check([undefined, true, false, "optional"].includes(m.needs?.spectrum), 'needs.spectrum must be true or "optional"');
   for (const kind of ["hits", "signals"]) listOf(m.needs?.[kind], text, `needs.${kind}`, "names");
@@ -106,15 +107,23 @@ export function validateManifest(m) {
 
 /**
  * The part of a song's `project.json` one instrument works with. Corrected hits are facts about the song, so every
- * instrument shares them. Moments, events and controls belong to one film.
+ * instrument shares them. Moments, events, controls and the palette belong to one film. One without a palette says so, so that
+ * resolving it takes an earlier choice away.
  */
-export const filmOf = (project, id = project.instrument) => ({ ...project.films?.[id], hits: project.hits ?? {} });
+export const filmOf = (project, id = project.instrument) => ({ palette: undefined, ...project.films?.[id], hits: project.hits ?? {} });
+
+/** The three colours of a palette chosen for a shot, `{name, colours}`, as numbers from 0 to 1. Null when it is not one. */
+export function paletteColours(chosen) {
+  const colours = chosen?.colours;
+  const right = Array.isArray(colours) && colours.length === 3 && colours.every((c) => Array.isArray(c) && c.length === 3 && c.every(Number.isFinite));
+  return right ? colours.map((c) => c.map((v) => Math.min(1, Math.max(0, v)))) : null;
+}
 
 /** A film as the artist's file keeps it: what the lab resolved, laid over the file's own, so nothing it does not know is lost. */
-export function mergeFilm(original = {}, { moments, events, controls }) {
+export function mergeFilm({ palette: _replaced, ...original } = {}, { moments, events, controls, palette }) {
   const before = new Map((original.moments ?? []).map(({ bar_start, ...m }) => [m.id, m])), known = new Set(moments.map((m) => m.id));
   return { ...original, moments: [...moments.map((m) => ({ ...before.get(m.id), ...m })), ...(original.moments ?? []).filter((m) => !known.has(m.id))],
-    events: { ...original.events, ...events }, controls: { ...original.controls, ...controls } };
+    events: { ...original.events, ...events }, controls: { ...original.controls, ...controls }, ...(palette && { palette }) };
 }
 
 /** What this song's score lacks. An instrument with missing inputs is refused before any of its code runs. */

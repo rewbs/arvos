@@ -16,6 +16,7 @@ import { measurePasses } from "./passes.js";
 import { readOther } from "./other_version.js";
 import { change, emptiest, savePicture, spread } from "./pictures.js";
 import { drawQuietLoud } from "./quiet_loud.js";
+import { findNoiseCuts } from "./shader_noise.js";
 import { scanSong } from "./scan.js";
 import { startWithCopy, takeSnapshot, timesFetched } from "./snapshot.js";
 import { REFERENCE, compareVersions, measureTiming } from "./timing.js";
@@ -324,7 +325,10 @@ main(async ({ timeout_ms, sizes, only, vary, limits, lensFrom, lensTo, lensHz = 
   const { decision, reason, excused_frames, unexcused_frames, runs } = black_patch;
   await log("black_patch", { decision, reason, excused_frames, unexcused_frames, runs });
 
-  const report = reportOf({ title: manifest.title, budget_ms: manifest.budget_ms?.preview ?? 16, spots: spots.length, blank, empty_pictures, controls, moments, events, words, word_lanes, lyric_transitions, edited_hits, hints, repeat, shifted, short_scores, ...scanned, busy_drums, motion_blur, line_sight, black_patch, ...await timed(), automation: await automated() });
+  const noise_cuts = findNoiseCuts(instrument.files);
+  await log("noise_cuts", noise_cuts);
+
+  const report = reportOf({ title: manifest.title, budget_ms: manifest.budget_ms?.preview ?? 16, spots: spots.length, blank, empty_pictures, controls, moments, events, words, word_lanes, lyric_transitions, edited_hits, hints, repeat, shifted, short_scores, ...scanned, busy_drums, motion_blur, line_sight, black_patch, noise_cuts, ...await timed(), automation: await automated() });
   if (!vary) return report;
   // Handed over first, so that not even a browser that crashes while it draws the pairs loses what the tests found.
   await fetch("/finished", { method: "POST", body: JSON.stringify(report) });

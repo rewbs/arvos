@@ -31,7 +31,7 @@ export async function dryRun({ song, id = song.project.instrument, library = EDI
   try {
     instrument = await readFolder(library, id);
     await makePackage(instrument);   // refuses what could not be published
-    const files = { ...instrument.files, "score.js": await own("score.js") }, { raw, bin } = song;
+    const files = { ...instrument.files, "score.js": await own("score.js"), ...(instrument.manifest.palette && { "shot_palette.js": await own("shot_palette.js") }) }, { raw, bin } = song;
     const text = instrument.manifest.text && !song.text.length ? madeUpLines(raw.beats) : song.text;
     report.text_source = !instrument.manifest.text ? "not_used" : song.text.length ? "supplied" : "generated";
     given = { manifest: instrument.manifest, files, frame: await own("frame.html"), raw, bin, project: { ...filmOf(song.project, id), text }, moments };

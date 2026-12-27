@@ -37,7 +37,9 @@ export async function create({ device, format, score, controls }) {
   const read = (score, controls) => {
     kicks = score.hits("kick");
     loud = score.signal("loud");
-    lead = score.signal("lead");
+    // The light follows the melody a little smoothed. Note by note, a fast one would flash more than three times a second.
+    const { at } = score.signal("lead");
+    lead = (now) => [-0.2, -0.1, 0, 0.1, 0.2].reduce((sum, off) => sum + at(now + off) / 5, 0);
     from = score.sections[0]?.time_sec ?? score.bars[0] ?? 0;
     height = controls.height;
   };
@@ -62,8 +64,8 @@ export async function create({ device, format, score, controls }) {
       }
     }
     pillars.instanceMatrix.needsUpdate = true;
-    glow.value = 0.15 + 1.6 * lead.at(now);
-    ball.scale.setScalar(0.75 + 0.45 * lead.at(now));
+    glow.value = 0.35 + 0.9 * lead(now);
+    ball.scale.setScalar(0.75 + 0.45 * lead(now));
     ball.position.y = 1.1 + 0.5 * loud.at(now);
     since.value = now - from;
     const around = since.value * 0.12;

@@ -6,7 +6,8 @@
  *
  * It draws in Deno, without a browser, and fetches that by itself. --with browser draws in Chrome or Edge instead.
  * --instrument <id> draws another of the song's instruments than the one the artist last worked on, and --library <folder>
- * takes instruments from there instead of from the editor. An instrument that uses words gets those of the song folder's text_track.json.
+ * takes instruments from there instead of from the editor.
+ * --palette draws in other colours than the film's own: a name such as cyber, three colours such as #ff5a1e,#1abfff,#9e4dff, or original. An instrument that uses words gets those of the song folder's text_track.json.
  * For --times still exports, the `instrument_export` JSON event includes `timeline_fps` and an ordered `stills` array mapping
  * each written PNG basename to `requested_sec`, `frame_index`, and unrounded `sampled_sec` (`frame_index / timeline_fps`), while
  * `fps` continues to report aggregate export throughput.
@@ -19,6 +20,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { BT709, RENDERERS, colours, drawFilm } from "./film.mjs";
+import { readPalette } from "./palette.mjs";
 
 /** Basename written by ffmpeg for `still_%03d.png` with `-start_number 0` (expands past 3 digits at 1000+). */
 export function stillFilename(position) {
@@ -119,7 +121,7 @@ async function main() {
     ({ values: o, positionals: [songArg, outArg, ...more] } = parseArgs({ allowPositionals: true, options: {
       size: { type: "string", default: "1920x1080" }, fps: { type: "string", default: "60" }, samples: { type: "string", default: "12" },
       shutter: { type: "string", default: "0.62" }, from: { type: "string", default: "0" }, to: { type: "string" },
-      times: { type: "string" }, instrument: { type: "string" }, library: { type: "string" }, crf: { type: "string", default: "16" }, encoder: { type: "string", default: "libx264" }, with: { type: "string" },
+      times: { type: "string" }, instrument: { type: "string" }, library: { type: "string" }, palette: { type: "string" }, crf: { type: "string", default: "16" }, encoder: { type: "string", default: "libx264" }, with: { type: "string" },
     } }));
   } catch (error) {
     refuse(error.message);
@@ -131,6 +133,8 @@ async function main() {
     refuse("--size must be like 1920x1080, --samples a whole number above 0, --fps above 0, and --shutter between 0 and 1");
   }
   if (o.with !== undefined && !RENDERERS.includes(o.with)) refuse(`--with must be ${RENDERERS.join(" or ")}`);
+  let palette;
+  try { palette = await readPalette(o.palette); } catch (error) { refuse(error.message); }
   const { duration_sec: length } = JSON.parse(await readFile(join(song, "score.json"), "utf8"));
   if (typeof length !== "number" || !Number.isFinite(length) || length < 0) {
     refuse("score.json must contain a finite non-negative duration_sec");
@@ -153,7 +157,7 @@ async function main() {
 
   try {
     const result = await drawFilm({
-      song, library: o.library && resolve(o.library), instrument: o.instrument, frames, width, height, fps, samples, shutter, output, renderer: o.with,
+      song, library: o.library && resolve(o.library), instrument: o.instrument, palette, frames, width, height, fps, samples, shutter, output, renderer: o.with,
       progress: (drawn) => { if (drawn % 300 === 0) console.error(`${drawn}/${frames.length}`); },
     });
     if (!stills) {

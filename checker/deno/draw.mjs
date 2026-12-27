@@ -48,7 +48,8 @@ try {
   const { song, base, width, height, fps, samples, shutter, frames } = job;
   const [raw, own, bin] = await Promise.all([json(`${song}/score.json`), json(`${song}/project.json`), Deno.readFile(`${song}/score.bin`)]);
   const id = job.instrument ?? own.instrument;
-  await host.start({ id, base: new URL(base), raw, bin: bin.buffer, project: job.project ?? { ...filmOf(own, id), text: job.text } });
+  const film = job.project ?? { ...filmOf(own, id), text: job.text };
+  await host.start({ id, base: new URL(base), raw, bin: bin.buffer, project: job.palette === undefined ? film : { ...film, palette: job.palette } });
   const started = performance.now(), waiting = [];
   let sent = Promise.resolve(), card = 0;
   for (const index of frames) {

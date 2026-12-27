@@ -3,7 +3,7 @@
  * do here whatever Node may. It answers with messages: `at` before every step, `part` for what a part found, and `done`.
  */
 import { parentPort, workerData } from "node:worker_threads";
-import { missingInputs, performanceAt, resolveProject } from "../../instruments/manifest.js";
+import { missingInputs, paletteColours, performanceAt, resolveProject } from "../../instruments/manifest.js";
 import { beatClock } from "../../instruments/score.js";
 import { shiftSong } from "../headless/shift.js";
 import { Drift } from "./compare.js";
@@ -54,6 +54,7 @@ async function start(song, onShader = () => {}) {
   // Loaded anew each time, as in a sandbox of its own: a module may keep what it worked out for the last song.
   modules.startAnew();
   const { createScore } = await modules.load("score.js"), { create } = await modules.load("main.js"), score = createScore(song.raw, song.bin, project);
+  const colours = manifest.palette === true ? paletteColours(project.palette) : null;
   if (typeof create !== "function") throw new Error("main.js must export a function named create");
   const film = await create({ device: card.device(), format: "rgba8unorm", score, controls: project.controls,
     file: (name) => { if (files[name] === undefined) throw new Error(`no file ${name}`); return files[name]; } });
@@ -71,7 +72,7 @@ async function start(song, onShader = () => {}) {
         if (typeof film.setFrameControls !== "function") throw new Error("Automation requires setFrameControls(controls)");
         await film.setFrameControls(controls);
       }
-      modules.drawNow(film, { time, duration: 1 / FPS, index, samples, shutter: 0.5 }, target());
+      modules.drawNow(film, { time, duration: 1 / FPS, index, samples, shutter: 0.5, ...(colours && { palette: colours }) }, target());
       await settled(own);
       return own.writes;
     } };
@@ -124,7 +125,7 @@ async function main() {
   // Said once is enough.
   for (const name of ["log", "info", "debug", "warn", "error"]) console[name] = () => {};
 
-  for (const { name, song: changed } of oddSongs(song, Boolean(manifest.text))) await apart(name, async () => {
+  for (const { name, song: changed } of oddSongs(song, Boolean(manifest.text), manifest.palette === true)) await apart(name, async () => {
     const run = await start(changed), list = framesOf(changed.raw.duration_sec, Math.min(ODD_MOMENTS, moments));
     // Four instants a picture, as a finished film has.
     for (const f of list) await run.draw(f / FPS, f, 4);

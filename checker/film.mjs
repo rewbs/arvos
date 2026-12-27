@@ -12,6 +12,11 @@ import { readBody } from "./serve.mjs";
 export const BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
 export const colours = (format) => ["-vf", `scale=out_color_matrix=bt709:out_range=tv,format=${format}`];
 
+/** How the plates of a show are drawn, unless somebody asks for something else. */
+export const PLATE_LOOK = { samples: 4, shutter: 0.62 };
+/** Better than the final film and without halving its colour, since the renderer encodes these pictures once more. Film grain at 1080p takes about 10 MB a second. */
+export const plateOutput = (fps, file) => [...colours("yuv444p"), "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-g", String(fps), ...BT709, file];
+
 /**
  * Has `draw` write to a hidden file beside `file`, which gets its name only once it is whole. Nothing is left of one that failed.
  * `nameOf(result)` may give it another name in the same folder.
@@ -95,9 +100,9 @@ async function encode({ count, width, height, fps, output, progress, stillMs = S
   }
 }
 
-const inBrowser = ({ song, library, instrument, project, frames, width, height, fps, samples, shutter }) => (take, signal) => runPage({
+const inBrowser = ({ song, library, instrument, project, palette, frames, width, height, fps, samples, shutter }) => (take, signal) => runPage({
   page: "render.html", song, signal, roots: library ? { "/library/": library } : {}, timeoutMs: 60_000 + frames.length * 2000,
-  job: { instrument, library: Boolean(library), project, width, height, fps, samples, shutter, frames },
+  job: { instrument, library: Boolean(library), project, palette, width, height, fps, samples, shutter, frames },
   routes: { "POST /frame": async (request, response) => {
     const pixels = await readBody(request, width * height * 4);
     if (pixels.length !== width * height * 4) throw new Error(`frame has ${pixels.length} bytes`);
@@ -120,7 +125,7 @@ export async function pickRenderer(asked) {
 
 /**
  * `frames`: numbers of the pictures, at `fps`. `library`: a folder of instruments to use in place of the editor's own.
- * `project`: the artist's choices, in place of the song's `project.json`. `output`: what ffmpeg makes of the pictures,
+ * `project`: the artist's choices, in place of the song's `project.json`. `palette`: in place of the one chosen in it, as `readPalette` gives it. `output`: what ffmpeg makes of the pictures,
  * which are its first input. `renderer`: one of `RENDERERS`, or what `pickRenderer` gave. Left out, it is Deno, and a browser only
  * where Deno can't be fetched or Lactoseq's fonts lack a letter of the words, which a browser may find on the computer.
  * Throws unless every picture was drawn and encoded; `error.drawn` says how far it came.
