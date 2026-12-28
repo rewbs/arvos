@@ -6,7 +6,7 @@ const ID = /^(?!constructor$)[a-z][a-z0-9_]{0,47}$/;
 const MOST = { files: 64, needs: 64, moments: 64, events: 32, controls: 64, fields: 16, default: 2000 };
 const FILE = /^[a-z0-9_]+(\.[a-z0-9_]+)*\.(js|wgsl|json|bin)$/;
 /** Files the sandbox host provides itself, so an instrument may not list them. */
-export const RESERVED_FILES = Object.freeze(["score.js", "shot_palette.js"]);
+export const RESERVED_FILES = Object.freeze(["score.js", "shot_palette.js", "recolour.js"]);
 /** Moments keep at least this distance, so no stretch of the piece can collapse to nothing. */
 export const MIN_MOMENT_GAP_SEC = 0.1;
 /** The shortest event that has an end. */

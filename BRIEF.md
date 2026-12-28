@@ -39,7 +39,7 @@ export async function create({ device, format, score, controls, file }) {
 ```
 
 `draw` submits all its work before it returns, into `view`, at `width` by `height`. Any size and shape may be asked for, also an upright one. `palette` is three sRGB colours `[[r, g, b], ...]` from 0 to 1, or `undefined`. Use it
-only if `instrument.json` has `"palette": true`. When `samples` is above 1, a good instrument averages that many instants
+only if `instrument.json` has `"palette": true`, for colours with roles or accents of your own: without it, a player may recolour your finished picture. When `samples` is above 1, a good instrument averages that many instants
 over `shutter * duration` seconds around `time` for motion blur.
 
 ## The score

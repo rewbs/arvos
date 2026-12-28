@@ -45,7 +45,7 @@ A folder, or one JSON document holding the same files. `instrument.json` is read
 | `files` | [now] | Every file: `.js`, `.wgsl`, `.json`, `.bin`. Must include `main.js` |
 | `needs` | [now] | Hit tracks, signals and the spectrum it can't do without. A song that lacks one is refused before any code runs |
 | `text` | [now] | `"reads"` the words, or `"draws"` them itself, so that no captions go on top |
-| `palette` | [now] | `true` when it can work in the artist's colours |
+| `palette` | [now] | `true` when it works in the artist's colours itself. Otherwise the host may recolour its picture |
 | `description` | [new] | `true` when it reads the description of the music |
 | `extensions` | [new] | Named extras it uses, each `"required"` or `"optional"`. See section 8 |
 | `moments` | [now] | Points the film is built around, such as the drop. The artist can move them |
@@ -117,7 +117,8 @@ instruments as `score.description`, or `undefined`:
 - **Moments, events and controls** [now], as declared in `instrument.json`, always complete and within range.
 - **Corrected hits** [now], in place of the detected ones.
 - **The palette** [now]: three sRGB colours with every frame, or `undefined` for the instrument's own colours. It belongs to the frame,
-  because two shots can show one film in two palettes. The host leaves it out for an instrument that didn't declare it.
+  because two shots can show one film in two palettes. An instrument that declares it is on its own, accents included. The host leaves it
+  out for any other, and may recolour its finished picture instead, as Lactoseq does.
 
 ## 6. The code
 

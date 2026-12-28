@@ -153,8 +153,9 @@ export class InstrumentHost {
       throw new Error(`${manifest?.title || manifest?.id || "instrument"} includes ${reserved.join(", ")}, which ${reserved.length === 1 ? "is" : "are"} reserved by Lactoseq`);
     }
     const reader = await read(fetchAs(new URL("score.js", this.here), "text", signal, fetchOptions));
-    // Only for an instrument that works with the colours of a shot, so that nothing changes for the others.
-    const palette = manifest.palette && await read(fetchAs(new URL("shot_palette.js", this.here), "text", signal, fetchOptions));
+    // For the palette of a shot. An instrument without palette logic of its own never sees it: its finished picture is recoloured.
+    const palette = await read(Promise.all(["shot_palette.js", ...(manifest.palette ? [] : ["recolour.js"])].map(async (name) =>
+      [name, await fetchAs(new URL(name, this.here), "text", signal, fetchOptions)])));
     this.manifest = manifest;
     this.duration = raw.duration_sec;
     this.clock = beatClock(raw.beats);
@@ -166,7 +167,7 @@ export class InstrumentHost {
     }
     this.page = await read(fetchAs(new URL("frame.html", this.here), "text", signal, fetchOptions));
     const fonts = await read(readFonts(files, (name, as) => fetchAs(new URL(`fonts/${name}`, this.here), as, signal, fetchOptions)));
-    this.song = { files: { ...files, "score.js": reader, ...(palette && { "shot_palette.js": palette }) }, raw, bin, ...(fonts && { fonts }), ...(profiler && { profiler }) };
+    this.song = { files: { ...files, "score.js": reader, ...Object.fromEntries(palette) }, raw, bin, ...(fonts && { fonts }), ...(profiler && { profiler }) };
     addEventListener("message", this.receive);
     return new Promise((resolve, reject) => {
       this.waiting.set("load", { type: "load", resolve, reject });
@@ -223,13 +224,14 @@ export class InstrumentHost {
     return this.call("update", { project: this.project });
   }
 
-  /** What the instrument is told about colours. One that has not declared `palette` is never told, and draws its own. */
+  /** The colours of a palette that can be drawn. An instrument that declares `palette` works with them itself, and its accents are
+   * its own business. Any other never hears of them, and its finished picture is recoloured. */
   colours(chosen) {
-    const supported = this.manifest?.palette === true, colours = chosen && supported ? paletteColours(chosen) : null;
+    const colours = chosen ? paletteColours(chosen) : null;
     const decision = colours ? "chosen" : chosen ? "ignored" : "original";
     if (decision !== this.toldPalette) {
-      const reason = decision === "chosen" ? "artist_choice" : decision === "original" ? "nothing_chosen" : supported ? "invalid_palette" : "instrument_ignores_palette";
-      if (this.toldPalette || decision !== "original") this.log("instrument_palette", { decision, reason, instrument: this.manifest?.id });
+      const reason = decision === "chosen" ? "artist_choice" : decision === "original" ? "nothing_chosen" : "invalid_palette";
+      if (this.toldPalette || decision !== "original") this.log("instrument_palette", { decision, reason, instrument: this.manifest?.id, ...(colours && { by: this.manifest?.palette ? "instrument" : "recolour" }) });
       this.toldPalette = decision;
     }
     return colours;
@@ -239,8 +241,9 @@ export class InstrumentHost {
    * not in a show has one choice of its own, in its project. With `capture` the answer carries RGBA `pixels`. */
   draw({ palette = this.project?.palette, ...frame }, { width, height, capture = false }) {
     const colours = this.colours(palette);
-    if (colours) frame.palette = colours;
-    return this.call("draw", { frame, width, height, capture, controls: performanceAt(this.project, frame.time) });
+    const own = colours && this.manifest.palette;
+    if (own) frame.palette = colours;
+    return this.call("draw", { frame, width, height, capture, controls: performanceAt(this.project, frame.time), ...(colours && !own && { recolour: colours }) });
   }
 
   call(type, fields) {

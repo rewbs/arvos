@@ -9,10 +9,10 @@ What today's player accepts and gives. The [brief](BRIEF.md) explains how to wri
 | `schema` | Exactly `"lactoseq.instrument/1"`. The name will change with the first numbered version |
 | `id` | Lower case letters, digits and `_`, beginning with a letter, up to 48 characters. The folder has the same name |
 | `title`, `about` | Text. `title` is required |
-| `files` | Every file except `instrument.json`, at most 64, `main.js` among them. Names have lower case letters, digits, `_` and dots, and end in `.js`, `.wgsl`, `.json` or `.bin`. No folders, capitals or hyphens. `score.js` and `shot_palette.js` are reserved |
+| `files` | Every file except `instrument.json`, at most 64, `main.js` among them. Names have lower case letters, digits, `_` and dots, and end in `.js`, `.wgsl`, `.json` or `.bin`. No folders, capitals or hyphens. `score.js`, `shot_palette.js` and `recolour.js` are reserved |
 | `needs` | `{ "hits": [...], "signals": [...], "spectrum": true }`. A song that lacks one is refused before any code runs. `"spectrum": "optional"` if you can do without |
 | `text` | `"reads"` if the words change your pictures, `"draws"` if you put them into the picture yourself |
-| `palette` | `true` if you can work in the artist's colours. Otherwise leave it out |
+| `palette` | `true` if you work in the artist's colours yourself. Leave it out and the player may recolour your finished picture |
 | `moments` | `[{ "id", "label", "about", "default_beat", "listen"? }]` in playing order |
 | `events` | `[{ "id", "label", "about", "span"?, "fields"?, "listen"?, "between"?, "default": [] }]` |
 | `controls` | `[{ "id", "label", "about", "min", "max", "default", "unit"? }]` |
@@ -126,6 +126,8 @@ These fonts are always there: `Gelasio`, `Tinos`, `Arimo` and `Noto Sans` (400 a
 `score.text` is a new array on each `update`, also when only a slider moved, so compare what it says before you print everything again.
 
 ### Palette
+
+An artist can choose three colours for a shot of any instrument. Leave `palette` out of `instrument.json` and there is nothing to do: the player may recolour your finished picture, accents too, and keeps every point as light as it was. Declare it to give each colour a role, or to let an accent break out of the three. The player then leaves your picture alone.
 
 With `"palette": true`, `draw` gets `palette`, three sRGB colours `[[r, g, b], ...]` from 0 to 1, or `undefined` for your own colours. **The page at arvos.dev/make has no palette to choose, so `palette` is always `undefined` there.** If a person wants to choose colours there, add controls too. When both are set, let the control change which colour goes where. The palette belongs to the frame, so don't keep it from one call to the next. Replace your hues and keep your lights and darks, because a palette may be very dark or black and white. The player brings a helper:
 

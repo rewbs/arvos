@@ -11,7 +11,7 @@
 <script type="text/plain" id="worker">
 const FORMAT = "rgba8unorm";
 const send = (message, transfer = []) => postMessage(message, transfer);
-let canvas, device, noDevice, gone, context, files, createScore, raw, bin, instrument, capture, profiler;
+let canvas, device, noDevice, gone, context, files, createScore, raw, bin, instrument, capture, profiler, dye, setControls;
 let lastDone = 0;
 /** What one picture cost, without the time it spent waiting behind the one before it. */
 const cost = (started) => { const now = performance.now(), ms = now - Math.max(started, lastDone); lastDone = now; return ms; };
@@ -70,6 +70,15 @@ function drawNow(frame, target) {
   if (typeof instrument.draw(frame, target)?.then === "function") throw new Error("draw must finish before it returns: load everything in create or update");
 }
 
+/** Gets ready to draw in the colours of a shot, for an instrument without palette logic of its own: `recolour.js` recolours its
+ * finished picture. The first time it looks at the instrument's own colours, as the artist has set its controls. */
+async function prepareDye({ recolour, controls }) {
+  dye ??= (await import(moduleUrl("recolour.js"))).createRecolour({ device, format: FORMAT, draw: drawNow, duration: raw.duration_sec });
+  if (dye.looked()) return;
+  if (controls) await instrument.setFrameControls?.(setControls);
+  await dye.look();
+}
+
 const handlers = {
   async load(m) {
     const started = performance.now();
@@ -84,17 +93,20 @@ const handlers = {
       device, format: FORMAT, score: createScore(raw, bin, m.project), controls: m.project.controls,
       file: (name) => { if (files[name] === undefined) throw new Error(`no file ${name}`); return files[name]; },
     });
+    setControls = m.project.controls;
     await device.queue.onSubmittedWorkDone();
     send({ type: "loaded", gpu, frameControls: typeof instrument.setFrameControls === "function", ms: performance.now() - started });
   },
   async update(m) {
     const started = performance.now();
     await instrument.update({ score: createScore(raw, bin, m.project), controls: m.project.controls });
+    setControls = m.project.controls;
+    dye?.forget();
     send({ type: "updated", id: m.id, ms: performance.now() - started });
   },
   async draw(m) {
     const { width, height } = m;
-    const started = performance.now();
+    const started = performance.now(), drawIt = m.recolour ? (frame, target) => dye.draw(frame, target, m.recolour) : drawNow;
     if (m.controls) {
       if (typeof instrument.setFrameControls !== "function") throw new Error("Automation requires setFrameControls(controls)");
       await instrument.setFrameControls(m.controls);
@@ -102,7 +114,7 @@ const handlers = {
     if (!m.capture) {
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
       const target = { view: context.getCurrentTexture().createView(), width, height }, profile = profiler?.start();
-      drawNow(m.frame, target);
+      drawIt(m.frame, target);
       profile?.stop();
       await device.queue.onSubmittedWorkDone();
       const ms = cost(started);
@@ -115,7 +127,7 @@ const handlers = {
       capture = { width, height, texture, stride: Math.ceil((width * 4) / 256) * 256, free: [] };
     }
     const target = capture;
-    drawNow(m.frame, { view: target.texture.createView(), width, height });
+    drawIt(m.frame, { view: target.texture.createView(), width, height });
     const buffer = target.free.pop()
       ?? device.createBuffer({ size: target.stride * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     const encoder = device.createCommandEncoder();
@@ -136,6 +148,7 @@ const handlers = {
 let settled = Promise.resolve();
 addEventListener("message", (e) => {
   const { type, id } = e.data;
+  if (e.data.recolour) settled = settled.then(() => prepareDye(e.data)).catch((error) => fail(type, error, id));
   const work = settled.then(() => handlers[type](e.data)).catch((error) => fail(type, error, id));
   if (type !== "draw" || e.data.controls) settled = work;
 });
