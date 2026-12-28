@@ -12,7 +12,8 @@ This is a draft, and everything may still change.
 | | |
 |---|---|
 | [SPEC.md](SPEC.md) | The draft |
-| [BRIEF.md](BRIEF.md) | The same for an AI author, in two pages |
+| [BRIEF.md](BRIEF.md) | The same for an AI author, in two pages. An AI that can open web pages needs only <https://arvos.dev/llms.txt> |
+| [REFERENCE.md](REFERENCE.md) | Every field and call in detail, and what often fails the checks |
 | [starters/](starters) | One small instrument in WGSL, one in Three.js and one in Rust |
 | [instruments/](instruments) | The player: `host.js`, `score.js`, `frame.html` and what they need |
 | [checker/](checker) | Draws an instrument's pictures and tests its promises |
@@ -33,6 +34,7 @@ Then open <http://localhost:5190/play.html?instrument=ring_wgsl>. Copy `starters
 
 ```sh
 node checker/dry_run.mjs song --library starters --instrument my_own    # seconds, finds mistakes in the JavaScript
+node times.mjs                                                          # moments worth a picture
 node checker/render.mjs song pictures --library starters --instrument my_own --times 12,34,80
 node checker/check.mjs song --library starters --instrument my_own
 ```

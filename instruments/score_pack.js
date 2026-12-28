@@ -149,6 +149,12 @@ export async function packScore(raw, bin, { spectrum = true } = {}) {
   return out;
 }
 
+/** The bytes to store with the song. A very long one keeps everything but the picture of its sound. */
+export async function packToStore(raw, bin) {
+  const whole = await packScore(raw, bin);
+  return whole.byteLength <= MOST_STORED_BYTES ? whole : packScore(raw, bin, { spectrum: false });
+}
+
 /** `{ raw, bin }` as `score.json` and `score.bin` hold them, from the bytes of a pack. */
 export async function unpackScore(buffer) {
   const { raw, peaks, body: zipped, size } = readHead(new Uint8Array(buffer)), body = new Uint8Array(size);

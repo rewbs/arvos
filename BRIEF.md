@@ -29,16 +29,16 @@ storage, and no `document` or `window`.
 ```js
 export async function create({ device, format, score, controls, file }) {
   // device: a WebGPU GPUDevice. format: the texture format to draw into, sRGB values, opaque.
-  // file("picture.wgsl") gives a text file, file("mesh.bin") an ArrayBuffer.
+  // file("picture.wgsl") gives a text file, file("mesh.bin") an ArrayBuffer. controls: { force: 1, ... }, a number for each id.
   return {
-    async update({ score, controls }) {},   // the artist changed something. Replace what you kept
-    setFrameControls(controls) {},          // every control's value for the next picture
+    async update({ score, controls }) {},   // a slider, a moment, a hit or the words changed. Replace what you kept
+    setFrameControls(controls) {},          // the next picture has recorded values. Needed if you have controls
     draw({ time, duration, index, samples, shutter, palette }, { view, width, height }) {},
   };
 }
 ```
 
-`draw` submits all its work before it returns, into `view`, at `width` by `height`. `palette` is three sRGB colours `[[r, g, b], ...]` from 0 to 1, or `undefined`. Use it
+`draw` submits all its work before it returns, into `view`, at `width` by `height`. Any size and shape may be asked for, also an upright one. `palette` is three sRGB colours `[[r, g, b], ...]` from 0 to 1, or `undefined`. Use it
 only if `instrument.json` has `"palette": true`. When `samples` is above 1, a good instrument averages that many instants
 over `shutter * duration` seconds around `time` for motion blur.
 
@@ -52,8 +52,10 @@ over `shutter * duration` seconds around `time` for motion blur.
 | `score.beatAt(time)`, `score.timeAt(beat)` | From seconds to beats and back |
 | `score.hits("kick")` | `[[seconds, strength 0..1], ...]`. Also `snare`, `hat`, `tom`, `lead` |
 | `score.signal("loud").at(time)` | A level, 1 close to the song's loudest. Also `bass`, `lead`, `lead_pitch`, `brightness` |
+| `score.signal("hat").at(time)` | The hi-hats as a level |
 | `score.moment("drop")` | Seconds of a moment you declared |
-| `score.text` | With `"text": "draws"` in `instrument.json`: `[{ start, end, text, words: [{ text, start, end }] }]` |
+| `score.events("slides")` | `[{ start, end, ... }, ...]` for a track of recurring things you declared |
+| `score.text` | With `"text": "draws"` in `instrument.json`: `[{ start, end, text, printed: [{ text, start, end }] }]`. `printed` has each word with its time |
 
 All of it is known for the whole song from the start, the future too.
 
@@ -65,7 +67,7 @@ All of it is known for the whole song from the start, the future too.
 3. Hits can be moved, added or removed, down to none. Bars and sections may be missing. A song can last half a second. There is always a picture.
 4. Every control visibly changes something.
 5. Nothing large flashes more than three times a second. Fast drum rolls decide this, not the average bar.
-6. One picture takes at most about 10 ms on an ordinary graphics card.
+6. One picture keeps to `budget_ms`. Aim for 10 ms, because other graphics cards may be slower than yours.
 7. Never multiply a running count, or the time, by the present value of a signal: it runs backwards when the signal falls.
 
 ## Craft
@@ -81,6 +83,14 @@ All of it is known for the whole song from the start, the future too.
 ## Before you hand it over
 
 Look at pictures from at least ten moments, among them the quietest and the loudest one, and at a few frames in a row around a hit. If you can't see pictures, say so.
+
+If the person will open it at https://arvos.dev/make, give them the whole folder as one JSON file of at most 4 MB. Text files are strings and `.bin` files are `{ "base64": "..." }`:
+
+```json
+{ "kind": "arvos.folder/draft", "files": { "instrument.json": "{ ... }", "main.js": "export async function create(...) { ... }", "picture.wgsl": "..." } }
+```
+
+Every field and call in detail, with what often fails the checks: https://arvos.dev/reference.md
 
 ## What I want to see
 

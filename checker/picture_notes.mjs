@@ -50,4 +50,4 @@ export function stillPlacesLine(s) {
 /** See `headless/shader_noise.js`. One line for each function, and none when there is nothing to say. */
 export const noiseCutLines = ({ functions }) => functions.map((f) => `note  noise: ${f.file}:${f.line} \`${f.function}\` makes random numbers from fractions, and ${f.called_in}:${f.called_at} calls it for the next corner of a cell. `
   + "Two cells can then disagree about the corner they share, which cuts straight lines through the picture. You may not see it on your own graphics card. "
-  + "Grain for single pixels is fine. For noise, count the corners in whole numbers, `vec2i(floor(p)) + vec2i(1, 0)`, as under \"Noise in a shader\" in the author guide");
+  + "Grain for single pixels is fine. For noise, count the corners in whole numbers, `vec2i(floor(p)) + vec2i(1, 0)`, as in REFERENCE.md");

@@ -7,6 +7,9 @@ export function change(a, b) {
   return sum / (a.length * 0.75);
 }
 
+/** Two pictures of the same moment that differ by more than this are not the same picture. */
+export const SAME = 0.05;
+
 /** From the darkest to the lightest pixel, in green. */
 export const spread = (p) => { let lo = 255, hi = 0; for (let i = 0; i < p.length; i += 4) { lo = Math.min(lo, p[i + 1]); hi = Math.max(hi, p[i + 1]); } return hi - lo; };
 

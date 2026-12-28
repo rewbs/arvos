@@ -57,6 +57,7 @@ import { judgeKickSnareGaps, kickSnareGapsLine } from "./kick_snare_gaps.mjs";
 import { judgeLongerIntro, longerIntroDetail } from "./longer_intro_verdict.mjs";
 import { judgeLyricTransitions, lyricTransitionLines } from "./lyric_transitions.mjs";
 import { judgeMotionBlur } from "./headless/motion_blur.js";
+import { SAME } from "./headless/pictures.js";
 import { motionBlurLine } from "./motion_blur_line.mjs";
 import { readPalette } from "./palette.mjs";
 import { PASS_FLAGS, judgePasses, passLines } from "./pass_verdict.mjs";
@@ -137,7 +138,7 @@ const SAFE_PNG = /^[a-z0-9_.-]+\.png$/;
 const TIMEOUT_MS = 300_000;
 /** For `--vary`, from when the tests are done: their own time stays the same. The page gives up a little sooner, so that it can still say why. */
 const VARY_MS = 60_000, VARY_MARGIN_MS = 5_000;
-const VISIBLE = 0.5, SAME = 0.05, MOVED = 0.1, RENUMBERED = 1, SIZES = [[640, 360], [960, 540], [1280, 720]].map(([width, height]) => ({ width, height })), PASS_SIZE = SIZES[1];
+const VISIBLE = 0.5, MOVED = 0.1, RENUMBERED = 1, SIZES = [[640, 360], [960, 540], [1280, 720]].map(([width, height]) => ({ width, height })), PASS_SIZE = SIZES[1];
 /** With `--vary`: what the tests found, which the page hands over before it draws the pairs. */
 let tested = null;
 const r = await runPage({

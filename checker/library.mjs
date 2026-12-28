@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateManifest } from "../instruments/manifest.js";
 import { makePackage } from "../instruments/package.js";
+import { PAGES_FILE_BYTES, tooLargeText } from "./pages_limit.mjs";
 
 export const EDITOR_LIBRARY = fileURLToPath(new URL("../instruments/", import.meta.url));
 
@@ -33,8 +34,7 @@ export async function readFolder(library, id) {
 /** The document that is published. The bytes of `.bin` files are not in it, only their digests and sizes. */
 export const readPackage = async (library, id) => makePackage(await readFolder(library, id));
 
-/** What Cloudflare Pages takes for one file. It serves the instruments of the editor. */
-export const PAGES_FILE_BYTES = 25 * 1024 * 1024;
+export { PAGES_FILE_BYTES };
 
 /** One line for every file of the library that could not be served with the editor. */
 export async function tooLargeForPages(library = EDITOR_LIBRARY) {
@@ -42,7 +42,7 @@ export async function tooLargeForPages(library = EDITOR_LIBRARY) {
   for (const entry of await readdir(library, { withFileTypes: true, recursive: true })) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath, entry.name), { size } = await stat(file);
-    if (size > PAGES_FILE_BYTES) found.push(`${relative(library, file).replaceAll("\\", "/")} has ${size} bytes, and Cloudflare Pages serves files of at most ${PAGES_FILE_BYTES} (25 MiB). Make it smaller`);
+    if (size > PAGES_FILE_BYTES) found.push(tooLargeText(relative(library, file).replaceAll("\\", "/"), size));
   }
   return found;
 }
