@@ -46,7 +46,7 @@ A folder, or one JSON document holding the same files. `instrument.json` is read
 | `needs` | [now] | Hit tracks, signals and the spectrum it can't do without. A song that lacks one is refused before any code runs |
 | `text` | [now] | `"reads"` the words, or `"draws"` them itself, so that no captions go on top |
 | `palette` | [now] | `true` when it works in the artist's colours itself. Otherwise the host may recolour its picture |
-| `plain` | [now] | The few big parts of its plain version, each with `id`, `label` and `about`. Required for a new instrument. See 6.2 |
+| `plain` | [now] | The few big parts of its plain version, or its kinds of matter, each with `id`, `label` and `about`. Required for a new instrument. See 6.2 |
 | `description` | [new] | `true` when it reads the description of the music |
 | `extensions` | [new] | Named extras it uses, each `"required"` or `"optional"`. See section 8 |
 | `moments` | [now] | Points the film is built around, such as the drop. The artist can move them |
@@ -196,6 +196,8 @@ draws a second version of its film, for such a model to paint over.
 - The host asks for it with `plain: true` in `draw`. It asks only an instrument that lists `plain` parts, passes no palette, and recolours nothing.
 - The picture shows a few big parts with hard edges, in flat greys on an empty background, without words. Camera, timing and controls are those of the
   normal version.
+- An instrument of fluid, smoke, cloth or fields draws its thick matter instead: a few large light areas on a nearly black ground, with edges as round as
+  clay. They may split, merge and jump.
 - **The music moves outlines.** The model follows edges, and a change of brightness or of soft shading is lost.
 - `plain` in `instrument.json` names the parts, so that a person or a program can say what each one becomes.
 
@@ -203,7 +205,7 @@ draws a second version of its film, for such a model to paint over.
 "plain": [{ "id": "slabs", "label": "the seven round slabs, one above the other", "about": "A kick parts them." }]
 ```
 
-The rules come from a trial with one model and five very different scenes. [The guide](checker/plain.md) has the numbers, the limits of the test and what is still a guess.
+The rules come from trials with one model, on five very different scenes and four instruments of fluid and fields. [The guide](checker/plain.md) has the numbers, the limits of the test and what is still a guess.
 
 ## 7. Principles
 
@@ -218,7 +220,7 @@ The principles have three strengths. Nothing that is a matter of taste is a "mus
 5. Every control visibly changes something.
 6. A picture keeps to its time budget.
 7. Nothing large flashes more than three times a second. The test for this is a warning system and no medical certificate.
-8. It has a plain version: grey, a few big shapes, and outlines that move with the music. See 6.2. Instruments listed before 29 December 2026 are exempt.
+8. It has a plain version: grey, with few outlines, which move with the music. See 6.2. Most instruments listed before 29 December 2026 still lack one.
 
 Lactoseq's checker has tests for nearly all of these. Some of them only warn today, flashing among them. The format has to
 say which ones refuse an instrument.

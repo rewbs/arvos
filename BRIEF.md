@@ -44,7 +44,8 @@ only if `instrument.json` has `"palette": true`, for colours with roles or accen
 over `shutter * duration` seconds around `time` for motion blur.
 
 When `plain` is `true`, `draw` makes a second version of the same moment, for an AI video model to turn into a film that looks photographed, or like clay or anime. Draw only a few big shapes with hard edges, in flat greys on
-an empty background, with the same camera and timing. No colour, glow, texture, particles or words. Hits and signals move, turn or resize the shapes, because the model follows edges and loses changes of brightness.
+an empty background, with the same camera and timing. No colour, glow, texture, particles or words. For fluid,
+smoke, cloth or a field, draw the thick matter as a few large light areas on a nearly black ground, and make them round with `checker/clay/clay.js`. Hits and signals move, turn or resize the shapes, because the model follows edges and loses changes of brightness.
 `"plain"` in `instrument.json` names these parts.
 
 ## The score
@@ -73,7 +74,7 @@ All of it is known for the whole song from the start, the future too.
 4. Every control visibly changes something.
 5. Nothing large flashes more than three times a second. Fast drum rolls decide this, not the average bar.
 6. One picture keeps to `budget_ms`. Aim for 10 ms, because other graphics cards may be slower than yours.
-7. The plain version is grey, has few and big shapes, and its outlines move with the music.
+7. The plain version is grey, has few outlines, and they move with the music.
 8. Never multiply a running count, or the time, by the present value of a signal: it runs backwards when the signal falls.
 
 ## Craft

@@ -13,7 +13,7 @@ What today's player accepts and gives. The [brief](BRIEF.md) explains how to wri
 | `needs` | `{ "hits": [...], "signals": [...], "spectrum": true }`. A song that lacks one is refused before any code runs. `"spectrum": "optional"` if you can do without |
 | `text` | `"reads"` if the words change your pictures, `"draws"` if you put them into the picture yourself |
 | `palette` | `true` if you work in the artist's colours yourself. Leave it out and the player may recolour your finished picture |
-| `plain` | `[{ "id", "label", "about" }]`, one to eight: the big parts of the plain version. Required for a new instrument. See "The plain version" |
+| `plain` | `[{ "id", "label", "about" }]`, one to eight: the big parts or kinds of matter in the plain version. Required for a new instrument. See "The plain version" |
 | `moments` | `[{ "id", "label", "about", "default_beat", "listen"? }]` in playing order |
 | `events` | `[{ "id", "label", "about", "span"?, "fields"?, "listen"?, "between"?, "default": [] }]` |
 | `controls` | `[{ "id", "label", "about", "min", "max", "default", "unit"?, "mode"? }]` |
@@ -145,7 +145,8 @@ p.shade(1, 0.7);    // the second colour, at lightness 0.7. A dark palette makes
 
 When `draw` gets `plain: true`, draw a second version of the same moment, for an AI video model to paint over. Such a model builds new things out of big plain shapes and keeps their movement to the frame. Fine detail it copies as it is.
 
-- One to eight kinds of big part with hard edges, in flat greys on an empty background. No colour, glow, grain, texture, particles or words, and nothing thin or small.
+- One to eight kinds of part or matter, in big shapes with hard edges, in flat greys on an empty background. A kind can come in any number. No colour, glow, grain, texture, particles or words, and nothing thin or small.
+- Fluid, ink, smoke, cloth and fields have no fixed shapes. Draw the thick matter as a few large light areas on a nearly black ground, and make their edges round. Copy `checker/clay/clay.js` into your folder and list it in `files`: it does the rounding, and its first lines show how. The areas may split, merge and jump.
 - Hits and signals move, turn or resize the parts. A change of brightness alone is lost.
 - The camera, the times and the controls are those of the normal version. `palette` is `undefined`.
 - Normal and plain pictures can be asked for in turn. Set everything that differs in both, so that nothing stays behind.

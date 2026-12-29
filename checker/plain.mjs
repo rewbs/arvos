@@ -32,10 +32,10 @@ const GREY = 12;
  * `coloured`: the most of a picture that may be coloured. `outlines`: the most of it that may be outlines, in the middle one of all pictures. `moved`: how much of the outlines the
  * music has to move, in the quarter of the pictures where it moves most. `empty`: the most pictures that may be empty where the normal ones are not.
  *
- * Measured on 29 December 2026. Outlines: 2.3 to 6.1 % in six inputs that an AI video model followed exactly while it built new things out of them, and 9.8 to 45.6 % in six of seven
- * detailed ones, whose look it kept as it was.
+ * Measured on 29 and 30 December 2026. Outlines: 2.3 to 6.1 % in six inputs with shapes and 2.5 to 14.9 % in four with fluid matter that an AI video model followed while it built new
+ * things out of them, and 9.8 to 45.6 % in six of seven detailed ones, whose look it kept as it was. The two overlap, so only what is surely too much fails.
  */
-export const LIMITS = { coloured: 0.005, outlines: 0.09, moved: 0.1, empty: 0.25 };
+export const LIMITS = { coloured: 0.005, outlines: 0.15, moved: 0.1, empty: 0.25 };
 
 const brightness = (p) => Float32Array.from({ length: p.length / 4 }, (_, i) => (p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2]) / 3);
 
@@ -100,7 +100,7 @@ export function judgePlain({ times, normal, plain, normalAgain, stillNormal, sti
     order: left && `${[["plain", unsure], ["normal", spoilt]].filter(([, list]) => list.some(Boolean)).map(([name, list]) => `the same ${name} picture looks different when others are drawn before it, at ${when(list)}`).join(", and ")}. Neither version may need the other or leave anything behind for it`,
     coloured: coloured.some((v) => v > LIMITS.coloured) && `it is not grey: up to ${percent(measured.coloured)} of a picture is coloured, at ${when(coloured.map((v) => v > LIMITS.coloured))}`,
     empty: measured.empty > times.length * LIMITS.empty && `${measured.empty} of ${times.length} plain pictures are dark or empty where the normal ones are not, at ${when(empty)}`,
-    detailed: measured.outlines > LIMITS.outlines && `it is too detailed: ${percent(measured.outlines)} of a picture is outlines, and ${percent(LIMITS.outlines)} is the most. Draw fewer and bigger shapes in flat greys, without texture, grain, pattern or thin lines`,
+    detailed: measured.outlines > LIMITS.outlines && `it is too detailed: ${percent(measured.outlines)} of a picture is outlines, and ${percent(LIMITS.outlines)} is the most. Draw fewer and bigger shapes or areas in flat greys, without texture, grain, pattern or thin lines`,
     // Pictures that depend on what was drawn before them differ without any words too.
     words: !left && worded.some(Boolean) && `the song's words change the plain picture, at ${when(worded, words?.times)}. Leave them out of it, with everything that depends on them`,
     stiff: !silent && measured.moved < LIMITS.moved && `the music hardly moves an outline: only ${percent(measured.moved)} of them lie elsewhere without it, and at least ${percent(LIMITS.moved)} should. A change of brightness or of soft shading is lost. Let the hits and signals move, turn or resize the big shapes`,
