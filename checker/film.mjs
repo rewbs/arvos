@@ -100,9 +100,9 @@ async function encode({ count, width, height, fps, output, progress, stillMs = S
   }
 }
 
-const inBrowser = ({ song, library, instrument, project, palette, frames, width, height, fps, samples, shutter }) => (take, signal) => runPage({
+const inBrowser = ({ song, library, instrument, project, palette, plain, frames, width, height, fps, samples, shutter }) => (take, signal) => runPage({
   page: "render.html", song, signal, roots: library ? { "/library/": library } : {}, timeoutMs: 60_000 + frames.length * 2000,
-  job: { instrument, library: Boolean(library), project, palette, width, height, fps, samples, shutter, frames },
+  job: { instrument, library: Boolean(library), project, palette, plain, width, height, fps, samples, shutter, frames },
   routes: { "POST /frame": async (request, response) => {
     const pixels = await readBody(request, width * height * 4);
     if (pixels.length !== width * height * 4) throw new Error(`frame has ${pixels.length} bytes`);
@@ -126,7 +126,7 @@ export async function pickRenderer(asked) {
 /**
  * `frames`: numbers of the pictures, at `fps`. `library`: a folder of instruments to use in place of the editor's own.
  * `project`: the artist's choices, in place of the song's `project.json`. `palette`: in place of the one chosen in it, as `readPalette` gives it. `output`: what ffmpeg makes of the pictures,
- * which are its first input. `renderer`: one of `RENDERERS`, or what `pickRenderer` gave. Left out, it is Deno, and a browser only
+ * which are its first input. `plain`: true for the plain version, or a list that says so for each of the `frames`. `renderer`: one of `RENDERERS`, or what `pickRenderer` gave. Left out, it is Deno, and a browser only
  * where Deno can't be fetched or Lactoseq's fonts lack a letter of the words, which a browser may find on the computer.
  * Throws unless every picture was drawn and encoded; `error.drawn` says how far it came.
  */

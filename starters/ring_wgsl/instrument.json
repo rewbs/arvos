@@ -6,6 +6,10 @@
   "files": ["main.js", "ring.wgsl"],
   "needs": { "hits": ["kick", "snare"], "signals": ["lead", "bass"] },
   "budget_ms": { "preview": 16 },
+  "plain": [
+    { "id": "blades", "label": "the eight broad blades in a ring", "about": "A kick throws them outwards, and a snare turns the ring." },
+    { "id": "hub", "label": "the disc in the middle", "about": "Grows with the melody." }
+  ],
   "controls": [
     { "id": "push", "label": "Push", "min": 0, "max": 2, "default": 1, "about": "How far a kick throws the blades." }
   ]

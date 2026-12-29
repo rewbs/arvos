@@ -36,6 +36,7 @@ Then open <http://localhost:5190/play.html?instrument=ring_wgsl>. Copy `starters
 node checker/dry_run.mjs song --library starters --instrument my_own    # seconds, finds mistakes in the JavaScript
 node times.mjs                                                          # moments worth a picture
 node checker/render.mjs song pictures --library starters --instrument my_own --times 12,34,80
+node checker/plain.mjs song --library starters --instrument my_own --out plain.png    # the plain version, for an AI video model
 node checker/check.mjs song --library starters --instrument my_own
 ```
 

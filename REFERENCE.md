@@ -13,12 +13,13 @@ What today's player accepts and gives. The [brief](BRIEF.md) explains how to wri
 | `needs` | `{ "hits": [...], "signals": [...], "spectrum": true }`. A song that lacks one is refused before any code runs. `"spectrum": "optional"` if you can do without |
 | `text` | `"reads"` if the words change your pictures, `"draws"` if you put them into the picture yourself |
 | `palette` | `true` if you work in the artist's colours yourself. Leave it out and the player may recolour your finished picture |
+| `plain` | `[{ "id", "label", "about" }]`, one to eight: the big parts of the plain version. Required for a new instrument. See "The plain version" |
 | `moments` | `[{ "id", "label", "about", "default_beat", "listen"? }]` in playing order |
 | `events` | `[{ "id", "label", "about", "span"?, "fields"?, "listen"?, "between"?, "default": [] }]` |
-| `controls` | `[{ "id", "label", "about", "min", "max", "default", "unit"? }]` |
+| `controls` | `[{ "id", "label", "about", "min", "max", "default", "unit"?, "mode"? }]` |
 | `budget_ms` | `{ "preview": 16 }`: milliseconds for one picture |
 
-`label` and `about` are required for moments, events and controls. Ids follow the rule for `id`.
+`label` and `about` are required for moments, events, controls and plain parts. Ids follow the rule for `id`.
 
 **Moments** are points the film is built around, such as the drop. The artist can move them, and they always exist. `default_beat` counts from the first beat, must be larger than that of the moment before, and is a first guess for a new song. If the last one falls behind the end of the song, all are drawn together to fit. `"listen": { "kick": "up", "bass": "up" }` says what goes up or down there, so that an editor can guess the place in a new song.
 
@@ -43,6 +44,8 @@ const hue = (degrees) => [0, 8, 4].map((n) => { const k = (n + degrees / 30) % 1
 ```
 
 Moving a slider calls `update` with a new `score` and all controls. `setFrameControls` is called before a picture whose values were recorded as curves. An instrument with controls but without `setFrameControls` is stopped when an artist plays such curves.
+
+`"mode": "rate"` says that a control sets how fast something changes, such as travel or turning. `"position"`, or nothing, says that it sets where something is, such as a size or a colour. Declare it for each control. Players don't act on it yet, so a rate control still needs the care described under "A control jumps late in the song". The draft says what a player will do with it.
 
 ## Files and imports
 
@@ -137,6 +140,23 @@ const p = shotPalette(palette ?? [[0.04, 0.05, 0.1], [0.9, 0.35, 0.1], [0.9, 0.9
 p.ramp(0.3);        // sRGB, from near black at 0, through the three colours, to near white at 1
 p.shade(1, 0.7);    // the second colour, at lightness 0.7. A dark palette makes this and the ramp darker
 ```
+
+### The plain version
+
+When `draw` gets `plain: true`, draw a second version of the same moment, for an AI video model to paint over. Such a model builds new things out of big plain shapes and keeps their movement to the frame. Fine detail it copies as it is.
+
+- One to eight kinds of big part with hard edges, in flat greys on an empty background. No colour, glow, grain, texture, particles or words, and nothing thin or small.
+- Hits and signals move, turn or resize the parts. A change of brightness alone is lost.
+- The camera, the times and the controls are those of the normal version. `palette` is `undefined`.
+- Normal and plain pictures can be asked for in turn. Set everything that differs in both, so that nothing stays behind.
+
+`"plain"` in `instrument.json` names the parts, with number and shape, so that the model can be told what each one becomes:
+
+```json
+"plain": [{ "id": "pillars", "label": "the twelve broad pillars in a circle", "about": "A kick lifts them, one after the other." }]
+```
+
+All three starters have one. In the repository, `node checker/plain.mjs song --library starters --instrument ring_wgsl --out plain.png` tests it and saves both versions, one above the other. Every line that starts with `FAIL` says what is wrong.
 
 ## What often fails the checks
 

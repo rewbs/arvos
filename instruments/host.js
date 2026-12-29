@@ -237,9 +237,19 @@ export class InstrumentHost {
     return colours;
   }
 
+  /** Whether there is a plain version to draw: few big grey shapes that an AI video model can paint over. Told once for each answer. */
+  hasPlain() {
+    const parts = this.manifest?.plain, decision = parts?.length ? "plain" : "refused";
+    if (decision !== this.toldPlain) this.log("instrument_plain", { decision, reason: parts?.length ? "asked" : "not_declared", instrument: this.manifest?.id, ...(parts?.length && { parts: parts.map((part) => part.id) }) });
+    this.toldPlain = decision;
+    return decision === "plain";
+  }
+
   /** `frame`: `{time, duration, index, samples, shutter}`, and `palette`, the choice of the shot at that time. A film that is
-   * not in a show has one choice of its own, in its project. With `capture` the answer carries RGBA `pixels`. */
-  draw({ palette = this.project?.palette, ...frame }, { width, height, capture = false }) {
+   * not in a show has one choice of its own, in its project. `plain`: the plain version, which no palette reaches. With `capture` the answer carries RGBA `pixels`. */
+  draw({ palette = this.project?.palette, plain, ...frame }, { width, height, capture = false }) {
+    if (plain && !this.hasPlain()) return Promise.reject(new Error(`${this.manifest?.title} has no plain version: its instrument.json names no "plain" parts`));
+    if (plain) return this.call("draw", { frame: { ...frame, plain: true }, width, height, capture, controls: performanceAt(this.project, frame.time) });
     const colours = this.colours(palette);
     const own = colours && this.manifest.palette;
     if (own) frame.palette = colours;

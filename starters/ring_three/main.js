@@ -2,7 +2,7 @@
 import * as THREE from "./three.webgpu.min.js";
 import { openStage } from "./three_stage.js";
 
-const { color, mix, positionLocal, sin, uniform } = THREE.TSL;
+const { color, float, mix, normalWorld, positionLocal, sin, uniform, vec3 } = THREE.TSL;
 const PILLARS = 48, RINGS = 3, GATHER = 0.12, FADE = 0.55;
 
 export async function create({ device, format, score, controls }) {
@@ -33,6 +33,13 @@ export async function create({ device, format, score, controls }) {
   ball.castShadow = true;
   scene.add(floor, pillars, ball);
 
+  // The plain version, for an AI video model to paint over: twelve broad pillars and the ball in flat greys, and nothing else.
+  const grey = (light) => { const flat = new THREE.MeshBasicNodeMaterial(); flat.colorNode = vec3(normalWorld.dot(vec3(-0.5, 0.7, 0.5)).mul(0.35).add(0.65).mul(float(light))); return flat; };
+  const FEW = 12, empty = new THREE.Color(0x2c2c2c), night = scene.background, balls = [skin, grey(1.1)];
+  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 1, 0.8).translate(0, 0.5, 0), grey(0.4), FEW);
+  blocks.frustumCulled = false;
+  scene.add(blocks);
+
   let kicks, loud, lead, from, height;
   const read = (score, controls) => {
     kicks = score.hits("kick");
@@ -54,7 +61,18 @@ export async function create({ device, format, score, controls }) {
   };
 
   const place = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const show = (now) => {
+  const show = (now, plain = false) => {
+    // Set for both versions every time, so that neither leaves anything behind for the other.
+    floor.visible = pillars.visible = !plain;
+    blocks.visible = plain;
+    ball.material = balls[plain ? 1 : 0];
+    scene.background = plain ? empty : night;
+    for (let i = 0; i < FEW; i++) {
+      const angle = (i / FEW) * 2 * Math.PI, tall = Math.max(0.05, 0.6 + height * liftAt(now, (i % 3) * 0.09));
+      place.compose(new THREE.Vector3(Math.cos(angle) * 3.2, 0, Math.sin(angle) * 3.2), turn.setFromAxisAngle(up, -angle), new THREE.Vector3(1, tall, 1));
+      blocks.setMatrixAt(i, place);
+    }
+    blocks.instanceMatrix.needsUpdate = true;
     for (let ring = 0; ring < RINGS; ring++) {
       const tall = Math.max(0.05, 0.5 + 0.25 * ring + height * liftAt(now, ring * 0.09));
       for (let i = 0; i < PILLARS; i++) {
@@ -76,9 +94,10 @@ export async function create({ device, format, score, controls }) {
 
   read(score, controls);
   await stage.warmUp(show);
+  await stage.warmUp((now) => show(now, true));
   return {
     update: ({ score, controls }) => read(score, controls),
     setFrameControls: (controls) => { height = controls.height; },
-    draw: (frame, out) => stage.draw(frame, out, show),
+    draw: (frame, out) => stage.draw(frame, out, (now) => show(now, frame.plain)),
   };
 }

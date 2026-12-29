@@ -6,6 +6,9 @@
   "files": ["main.js", "grains.wgsl", "ring.bin"],
   "needs": { "hits": ["kick"], "signals": ["lead", "bass"] },
   "budget_ms": { "preview": 16 },
+  "plain": [
+    { "id": "discs", "label": "the twelve round discs in a ring", "about": "A kick throws them outwards and makes them larger." }
+  ],
   "controls": [
     { "id": "push", "label": "Push", "min": 0, "max": 2, "default": 1, "about": "How far a kick throws the grains." }
   ]

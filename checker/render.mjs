@@ -8,6 +8,7 @@
  * --instrument <id> draws another of the song's instruments than the one the artist last worked on, and --library <folder>
  * takes instruments from there instead of from the editor.
  * --palette draws in other colours than the film's own: a name such as cyber, three colours such as #ff5a1e,#1abfff,#9e4dff, or original. An instrument that uses words gets those of the song folder's text_track.json.
+ * --plain draws the plain version, few big grey shapes for an AI video model to paint over. See plain.md.
  * For --times still exports, the `instrument_export` JSON event includes `timeline_fps` and an ordered `stills` array mapping
  * each written PNG basename to `requested_sec`, `frame_index`, and unrounded `sampled_sec` (`frame_index / timeline_fps`), while
  * `fps` continues to report aggregate export throughput.
@@ -60,13 +61,14 @@ export function planFrames({ times, from = "0", to, fps, length }) {
 }
 
 /** Build the structured `instrument_export` report for a completed export, keeping `fps` as throughput. */
-export function formatExportEvent({ out, result, fps, stills }) {
+export function formatExportEvent({ out, result, fps, stills, plain = false }) {
   return {
     event: "instrument_export",
     decision: "written",
     out,
     ...result,
     fps: Number((result.frames / result.seconds).toFixed(1)),
+    ...(plain ? { plain } : {}),
     ...(stills ? { timeline_fps: fps, stills } : {}),
   };
 }
@@ -121,7 +123,7 @@ async function main() {
     ({ values: o, positionals: [songArg, outArg, ...more] } = parseArgs({ allowPositionals: true, options: {
       size: { type: "string", default: "1920x1080" }, fps: { type: "string", default: "60" }, samples: { type: "string", default: "12" },
       shutter: { type: "string", default: "0.62" }, from: { type: "string", default: "0" }, to: { type: "string" },
-      times: { type: "string" }, instrument: { type: "string" }, library: { type: "string" }, palette: { type: "string" }, crf: { type: "string", default: "16" }, encoder: { type: "string", default: "libx264" }, with: { type: "string" },
+      times: { type: "string" }, instrument: { type: "string" }, library: { type: "string" }, palette: { type: "string" }, plain: { type: "boolean", default: false }, crf: { type: "string", default: "16" }, encoder: { type: "string", default: "libx264" }, with: { type: "string" },
     } }));
   } catch (error) {
     refuse(error.message);
@@ -157,7 +159,7 @@ async function main() {
 
   try {
     const result = await drawFilm({
-      song, library: o.library && resolve(o.library), instrument: o.instrument, palette, frames, width, height, fps, samples, shutter, output, renderer: o.with,
+      song, library: o.library && resolve(o.library), instrument: o.instrument, palette, plain: o.plain, frames, width, height, fps, samples, shutter, output, renderer: o.with,
       progress: (drawn) => { if (drawn % 300 === 0) console.error(`${drawn}/${frames.length}`); },
     });
     if (!stills) {
@@ -184,7 +186,7 @@ async function main() {
         await publishOutputs({ unfinished, folder, written, drawn: result.frames });
       }
     }
-    console.log(JSON.stringify(formatExportEvent({ out, result, fps, stills })));
+    console.log(JSON.stringify(formatExportEvent({ out, result, fps, stills, plain: o.plain })));
   } catch (error) {
     console.error(JSON.stringify({
       event: "instrument_export",

@@ -4,12 +4,12 @@ import { main, openSong, startInstrument } from "./common.js";
 main(async (job) => {
   const song = await openSong(job);
   const host = await startInstrument(song);
-  const { width, height, fps, samples, shutter, frames } = job;
+  const { width, height, fps, samples, shutter, frames, plain } = job;
   const started = performance.now();
   let sent = Promise.resolve(), gpu = 0;
   const waiting = [];
-  for (const index of frames) {
-    const frame = { time: index / fps, duration: 1 / fps, index, samples, shutter };
+  for (const [i, index] of frames.entries()) {
+    const frame = { time: index / fps, duration: 1 / fps, index, samples, shutter, plain: Array.isArray(plain) ? plain[i] : plain };
     const drawn = host.draw(frame, { width, height, capture: true });
     waiting.push(sent = Promise.all([drawn, sent]).then(async ([picture]) => {
       gpu += picture.ms;

@@ -45,15 +45,15 @@ const host = new InstrumentHost({ container: { append: (frame) => frame.start() 
 async function write(bytes) { for (let at = 0; at < bytes.length;) at += await Deno.stdout.write(bytes.subarray(at)); }
 
 try {
-  const { song, base, width, height, fps, samples, shutter, frames } = job;
+  const { song, base, width, height, fps, samples, shutter, frames, plain } = job;
   const [raw, own, bin] = await Promise.all([json(`${song}/score.json`), json(`${song}/project.json`), Deno.readFile(`${song}/score.bin`)]);
   const id = job.instrument ?? own.instrument;
   const film = job.project ?? { ...filmOf(own, id), text: job.text };
   await host.start({ id, base: new URL(base), raw, bin: bin.buffer, project: job.palette === undefined ? film : { ...film, palette: job.palette } });
   const started = performance.now(), waiting = [];
   let sent = Promise.resolve(), card = 0;
-  for (const index of frames) {
-    const drawn = host.draw({ time: index / fps, duration: 1 / fps, index, samples, shutter }, { width, height, capture: true });
+  for (const [i, index] of frames.entries()) {
+    const drawn = host.draw({ time: index / fps, duration: 1 / fps, index, samples, shutter, plain: Array.isArray(plain) ? plain[i] : plain }, { width, height, capture: true });
     sent = Promise.all([drawn, sent]).then(async ([picture]) => {
       card += picture.ms;
       await write(new Uint8Array(picture.pixels));

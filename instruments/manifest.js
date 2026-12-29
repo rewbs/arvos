@@ -3,7 +3,7 @@ export const INSTRUMENT_SCHEMA = "lactoseq.instrument/1";
 /** Ids become keys of plain objects, so the one that every object already has is not free to use. */
 const ID = /^(?!constructor$)[a-z][a-z0-9_]{0,47}$/;
 /** What one instrument may declare. Far more than an artist could work with, so that reading a manifest always stays quick. */
-const MOST = { files: 64, needs: 64, moments: 64, events: 32, controls: 64, fields: 16, default: 2000 };
+const MOST = { files: 64, needs: 64, moments: 64, events: 32, controls: 64, plain: 8, fields: 16, default: 2000 };
 const FILE = /^[a-z0-9_]+(\.[a-z0-9_]+)*\.(js|wgsl|json|bin)$/;
 /** Files the sandbox host provides itself, so an instrument may not list them. */
 export const RESERVED_FILES = Object.freeze(["score.js", "shot_palette.js", "recolour.js"]);
@@ -85,7 +85,9 @@ export function validateManifest(m) {
   check(m.needs === undefined || isObject(m.needs), "needs must be an object");
   check([undefined, true, false, "optional"].includes(m.needs?.spectrum), 'needs.spectrum must be true or "optional"');
   for (const kind of ["hits", "signals"]) listOf(m.needs?.[kind], text, `needs.${kind}`, "names");
-  for (const kind of ["moments", "events", "controls"]) {
+  // The big parts of the plain version, which an AI video model paints over. One that has none is left out, and not an empty list.
+  check(m.plain === undefined || !Array.isArray(m.plain) || m.plain.length > 0, "plain must name at least one part, or be left out");
+  for (const kind of ["moments", "events", "controls", "plain"]) {
     const seen = new Set();
     for (const item of objects(m[kind], kind)) {
       const where = `${kind}.${isId(item.id) ? item.id : "?"}`;

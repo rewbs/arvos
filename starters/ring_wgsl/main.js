@@ -25,9 +25,10 @@ export async function create({ device, format, score, controls, file }) {
   return {
     update(next) { score = next.score; controls = next.controls; },
     setFrameControls(next) { controls = next; },
-    draw({ time }, { view, width, height }) {
+    // `plain` asks for the version that an AI video model paints over: a few big grey shapes with the same movement.
+    draw({ time, plain }, { view, width, height }) {
       device.queue.writeBuffer(uniform, 0, new Float32Array([width, height, time - begins(), soft(kickAt(time)) * controls.push,
-        turnAt(time) / 48, score.signal("lead").at(time), score.signal("bass").at(time), 0]));
+        turnAt(time) / 48, score.signal("lead").at(time), score.signal("bass").at(time), plain ? 1 : 0]));
       const encoder = device.createCommandEncoder();
       const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", storeOp: "store" }] });
       pass.setPipeline(pipeline);

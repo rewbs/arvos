@@ -23,6 +23,18 @@
   },
   "moments": [],
   "events": [],
+  "plain": [
+    {
+      "id": "pillars",
+      "label": "the twelve broad pillars in a circle",
+      "about": "A kick lifts them, one after the other."
+    },
+    {
+      "id": "ball",
+      "label": "the ball in the middle",
+      "about": "Swells and rises with the melody and the loudness."
+    }
+  ],
   "controls": [
     {
       "id": "height",

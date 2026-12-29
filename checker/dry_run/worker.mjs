@@ -63,7 +63,7 @@ async function start(song, onShader = () => {}) {
   const target = () => ({ view: { label: "the picture" }, ...SIZE });
   return { card: own, film, score, project,
     /** Everything that this moment writes. */
-    async draw(time, index, samples = 1) {
+    async draw(time, index, samples = 1, plain = false) {
       card = own;
       at("draw", time);
       own.writes = [];
@@ -72,7 +72,7 @@ async function start(song, onShader = () => {}) {
         if (typeof film.setFrameControls !== "function") throw new Error("Automation requires setFrameControls(controls)");
         await film.setFrameControls(controls);
       }
-      modules.drawNow(film, { time, duration: 1 / FPS, index, samples, shutter: 0.5, ...(colours && { palette: colours }) }, target());
+      modules.drawNow(film, { time, duration: 1 / FPS, index, samples, shutter: 0.5, ...(plain ? { plain: true } : colours && { palette: colours }) }, target());
       await settled(own);
       return own.writes;
     } };
@@ -115,6 +115,7 @@ async function main() {
   await first.film.update({ score: first.score, controls: first.project.controls });
   await first.film.setFrameControls?.({ ...first.project.controls });
   await first.draw(0, 0);
+  if (manifest.plain) for (const f of framesOf(raw.duration_sec, Math.min(ODD_MOMENTS, moments))) await first.draw(f / FPS, f, 1, true);
   strange(first);
   send({ part: "plain", plain: { moments: frames.length, writes, texture_writes: first.card.textureWrites } });
   if (held) send(held);

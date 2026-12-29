@@ -46,11 +46,12 @@ A folder, or one JSON document holding the same files. `instrument.json` is read
 | `needs` | [now] | Hit tracks, signals and the spectrum it can't do without. A song that lacks one is refused before any code runs |
 | `text` | [now] | `"reads"` the words, or `"draws"` them itself, so that no captions go on top |
 | `palette` | [now] | `true` when it works in the artist's colours itself. Otherwise the host may recolour its picture |
+| `plain` | [now] | The few big parts of its plain version, each with `id`, `label` and `about`. Required for a new instrument. See 6.2 |
 | `description` | [new] | `true` when it reads the description of the music |
 | `extensions` | [new] | Named extras it uses, each `"required"` or `"optional"`. See section 8 |
 | `moments` | [now] | Points the film is built around, such as the drop. The artist can move them |
 | `events` | [now] | Tracks of things that recur, such as every synth slide. The artist can move, add and delete them |
-| `controls` | [now] | Named numbers with a range, which the artist can set or record as curves |
+| `controls` | [now] | Named numbers with a range, which the artist can set or record as curves. [new]: each says whether it is a position or a rate. See 5.1 |
 | `budget_ms` | [now] | Milliseconds that one picture may take: `{ "preview": 16 }`. Without it, 16 |
 | `motion` | [new] | Optional words for how it moves. See section 7 |
 
@@ -120,6 +121,29 @@ instruments as `score.description`, or `undefined`:
   because two shots can show one film in two palettes. An instrument that declares it is on its own, accents included. The host leaves it
   out for any other, and may recolour its finished picture instead, as Lactoseq does.
 
+### 5.1 Position or rate [new]
+
+A control says what its value sets, with `"mode"`:
+
+| `mode` | The value sets | While the value is held |
+|---|---|---|
+| `"position"`, also when it is left out | Where something is: a size, a height, a colour, an angle | The picture holds still |
+| `"rate"` | How fast something changes: travel, turning, flow | The picture keeps moving |
+
+The words are those of position control and rate control, as used for joysticks and robots. Whoever plays the instrument, a person or a program,
+needs to know which one it is. A long note that is held at one level works on a rate and looks frozen on a position.
+
+- **The host adds up a rate.** Travel at a changing speed depends on everything before it, and an instrument may not remember earlier pictures.
+  Multiplying the time so far by the speed of now makes the picture jump whenever the speed changes. Only the host knows the whole curve. So
+  it answers one question for each rate control: how much came together between two times?
+- An instrument with a rate control gets `setFrameControls(controls, total)` before every picture, whether curves are recorded or not.
+  `total("speed", from, to)` is the sum of value × seconds between two times of the song: at a constant 2 and ten seconds, 20. It is negative
+  when `to` comes before `from`. It works for any two times, so each of the `samples` of motion blur gets its exact place.
+- **`from` must move with the music**, such as a moment: `total("speed", score.moment("drop"), time)`. The start of the song and its first
+  beat don't, because a longer intro adds time and beats before the music, and the picture would change.
+- The total has the control's unit times seconds: a control in degrees per second gives degrees.
+- **How a held value swells or fades belongs to the curve** and not to the control. The host or the artist shapes it before the instrument sees it.
+
 ## 6. The code
 
 `main.js` exports one function. This is today's interface:
@@ -128,8 +152,8 @@ instruments as `score.description`, or `undefined`:
 export async function create({ device, format, score, controls, file }) {
   return {
     async update({ score, controls }) {},     // the artist changed something. May take its time
-    setFrameControls(controls) {},            // every control's value for the next picture, when curves are recorded
-    draw({ time, duration, index, samples, shutter, palette }, { view, width, height }) {},
+    setFrameControls(controls) {},            // every control's value for the next picture, when curves are recorded. [new]: `total` as a second argument, see 5.1
+    draw({ time, duration, index, samples, shutter, palette, plain }, { view, width, height }) {},
   };
 }
 ```
@@ -163,6 +187,24 @@ Neither changes the interface. The Three.js adapter belongs in the kit, because 
 **Files of a package share what they import.** Two files that import the same third one get the same module, as everywhere in JavaScript. Libraries rely on this:
 with a copy each, Three.js reported its errors to the wrong one.
 
+### 6.2 The plain version [now]
+
+An AI video model can take a film and give it another look, such as a photograph, clay or anime, while everything keeps moving to the frame. What it is
+given decides how far it goes. It copies fine detail and only polishes it, and it builds new things out of big plain shapes. So every new instrument
+draws a second version of its film, for such a model to paint over.
+
+- The host asks for it with `plain: true` in `draw`. It asks only an instrument that lists `plain` parts, passes no palette, and recolours nothing.
+- The picture shows a few big parts with hard edges, in flat greys on an empty background, without words. Camera, timing and controls are those of the
+  normal version.
+- **The music moves outlines.** The model follows edges, and a change of brightness or of soft shading is lost.
+- `plain` in `instrument.json` names the parts, so that a person or a program can say what each one becomes.
+
+```json
+"plain": [{ "id": "slabs", "label": "the seven round slabs, one above the other", "about": "A kick parts them." }]
+```
+
+The rules come from a trial with one model and five very different scenes. [The guide](checker/plain.md) has the numbers, the limits of the test and what is still a guess.
+
 ## 7. Principles
 
 The principles have three strengths. Nothing that is a matter of taste is a "must".
@@ -176,6 +218,7 @@ The principles have three strengths. Nothing that is a matter of taste is a "mus
 5. Every control visibly changes something.
 6. A picture keeps to its time budget.
 7. Nothing large flashes more than three times a second. The test for this is a warning system and no medical certificate.
+8. It has a plain version: grey, a few big shapes, and outlines that move with the music. See 6.2. Instruments listed before 29 December 2026 are exempt.
 
 Lactoseq's checker has tests for nearly all of these. Some of them only warn today, flashing among them. The format has to
 say which ones refuse an instrument.
